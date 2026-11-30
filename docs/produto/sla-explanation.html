@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLA do MAAT</title>
+<style>
+:root{
+  --bg:#f6f7fb; --surface:#ffffff; --surface-2:#eef0f6; --text:#1b1f2a; --muted:#5d6475; --line:#d9dce6;
+  --triagem:#2f6fe4; --mapeamento:#7a4fd6; --homologacao:#0f9488; --pausa:#d98a06; --estouro:#d63b3b; --ok:#1f9d55; --neutro:#8b91a1;
+  --work:#e3e8f4; --accent:#2f6fe4;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f121a; --surface:#171b26; --surface-2:#1f2433; --text:#e8ebf3; --muted:#9aa2b5; --line:#2c3244;
+    --triagem:#5b8ef0; --mapeamento:#a07ef0; --homologacao:#2cc0b2; --pausa:#f0a92a; --estouro:#f06464; --ok:#3cc47a; --neutro:#7d849a;
+    --work:#252c3e; --accent:#5b8ef0;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f121a; --surface:#171b26; --surface-2:#1f2433; --text:#e8ebf3; --muted:#9aa2b5; --line:#2c3244;
+  --triagem:#5b8ef0; --mapeamento:#a07ef0; --homologacao:#2cc0b2; --pausa:#f0a92a; --estouro:#f06464; --ok:#3cc47a; --neutro:#7d849a;
+  --work:#252c3e; --accent:#5b8ef0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 10px}
+h2{font-size:22px;margin:0 0 6px}
+h3{font-size:16px;margin:0 0 4px}
+p{margin:0 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;margin:18px 0}
+.step-num{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:var(--surface-2);border-radius:10px;padding:14px}
+.card .ic{font-size:22px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--surface-2);border:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select,input[type=time]{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:600px){.compare{grid-template-columns:1fr}}
+.compare .card h3{display:flex;gap:6px;align-items:center}
+.bad{border-left:4px solid var(--estouro)} .good{border-left:4px solid var(--ok)}
+
+/* simulação */
+.sim-top{display:grid;grid-template-columns:1fr 260px;gap:16px;align-items:start}
+@media (max-width:760px){.sim-top{grid-template-columns:1fr}}
+.gauge{background:var(--surface-2);border-radius:12px;padding:14px}
+.big{font-size:34px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:14px;border-radius:7px;background:var(--work);margin:12px 0 22px;overflow:visible}
+.bar>.fill{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--mapeamento);transition:width .08s linear}
+.bar .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--muted)}
+.bar .mark span{position:absolute;top:20px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.state{font-weight:700}
+#log{list-style:none;padding:0;margin:10px 0 0;font-size:14px;max-height:230px;overflow:auto}
+#log li{padding:6px 0;border-top:1px solid var(--line)}
+#log li .t{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#log li.new{animation:flash 1s}
+@keyframes flash{from{background:color-mix(in srgb,var(--accent) 20%,transparent)}to{background:transparent}}
+svg text{fill:var(--muted);font-size:12px;font-family:inherit}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+
+/* percurso */
+.flow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{font-size:12.5px;padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2);opacity:.45;transition:all .2s}
+.chip.on{opacity:1;outline:2px solid var(--text);font-weight:700}
+.chip.done{opacity:.85}
+.explain{background:var(--surface-2);border-radius:10px;padding:14px;min-height:112px}
+.sm-node rect{fill:var(--surface-2);stroke:var(--line);stroke-width:1.5;transition:all .2s}
+.sm-node.on rect{stroke-width:3}
+.sm-node text{fill:var(--text);font-size:14px;font-weight:600}
+
+/* matriz */
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px;text-align:center}
+th{background:var(--surface-2);font-weight:650}
+td.cell{cursor:pointer}
+td.cell:hover{background:var(--surface-2)}
+td.sel{outline:3px solid var(--accent);outline-offset:-3px}
+td.empty{color:var(--muted)}
+.tablewrap{overflow-x:auto}
+
+/* fatias */
+.slices{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.slice{background:var(--surface-2);border-radius:10px;padding:10px;border-top:4px solid var(--accent);font-size:14px}
+.slice b{display:block;font-size:15px}
+details{border-top:1px solid var(--line);padding:8px 0}
+details summary{cursor:pointer;font-weight:600}
+.snap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:600px){.snap{grid-template-columns:1fr}}
+.req{background:var(--surface-2);border-radius:10px;padding:12px;transition:all .3s}
+.req .tg{font-size:26px;font-weight:750}
+.req.changed{outline:2px solid var(--accent)}
+footer{color:var(--muted);font-size:13px;text-align:center;margin-top:30px}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <span class="step-num">MAAT · RF10 · versão explicada</span>
+  <h1>Política de SLA, sem abstração</h1>
+  <p class="muted">Uma visão interativa do documento "Política de SLA Parametrizável". Role a página: cada seção responde a uma pergunta, e as partes com botões podem ser exploradas.</p>
+</header>
+
+<!-- 1 -->
+<section>
+  <span class="step-num">1 · A ideia central</span>
+  <h2>SLA é o prazo da equipe, não o desejo do solicitante</h2>
+  <p>Hoje o sistema considera "atrasado" quem passou do <b>prazo desejado</b> que o solicitante digitou. Isso mede expectativa, não desempenho. O SLA cria um prazo que a <b>equipe</b> assume, contado só no horário de trabalho.</p>
+  <div class="compare">
+    <div class="card bad"><h3>❌ Hoje (legado)</h3><p class="small">"Quero até sexta" → se hoje é sábado, está atrasado. Não importa se a equipe estava esperando o solicitante responder, nem se foi fim de semana.</p></div>
+    <div class="card good"><h3>✅ Com SLA</h3><p class="small">"Mapeamento de prioridade Alta = 24 horas úteis." Só conta de seg. a sex., das 9h às 18h, sem almoço, sem feriado e sem o tempo em que a solicitação estava parada esperando alguém de fora.</p></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section>
+  <span class="step-num">2 · O que o administrador configura</span>
+  <h2>Uma política tem quatro peças</h2>
+  <p class="muted">É isso que o RF10 pede: que o Admin monte essas peças numa tela, sem mexer em código.</p>
+  <div class="grid g2">
+    <div class="card"><div class="ic">📅</div><h3>Calendário</h3><p class="small">Quando o relógio pode correr: dias da semana, horário (ex.: 9h–18h), almoço, feriados e fuso.</p></div>
+    <div class="card"><div class="ic">⏱️</div><h3>Prazos</h3><p class="small">Quantas horas úteis cada <b>etapa</b> tem, conforme a <b>prioridade</b>. Uma tabela etapa × prioridade.</p></div>
+    <div class="card"><div class="ic">✋</div><h3>Priorização manual</h3><p class="small">Se o analista pode trocar a prioridade calculada, com justificativa, e o que acontece com o prazo.</p></div>
+    <div class="card"><div class="ic">🔔</div><h3>Alertas</h3><p class="small">Avisar quando o prazo consumiu 50 %, 80 % e 100 %. Cada aviso dispara uma única vez.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section>
+  <span class="step-num">3 · Etapas e relógio</span>
+  <h2>Siga uma solicitação e veja o relógio reagir</h2>
+  <p class="muted">Cada status do sistema pertence (ou não) a uma etapa de SLA. Cada etapa tem um relógio próprio. Use os botões para avançar o percurso.</p>
+
+  <div class="row" style="margin-top:8px">
+    <button id="jPrev" aria-label="Passo anterior">◀ Anterior</button>
+    <button id="jNext" class="primary">Próximo passo ▶</button>
+    <span class="muted small" id="jCount"></span>
+  </div>
+
+  <div class="flow" id="flow"></div>
+
+  <div class="sim-top">
+    <div class="explain" id="jExplain" aria-live="polite"></div>
+    <svg id="sm" viewBox="0 0 260 200" role="img" aria-label="Estados do relógio">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+      <g style="color:var(--muted)" stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ar)">
+        <path d="M70,46 L170,46"/>
+        <path d="M200,62 L200,118"/>
+        <path d="M65,62 L65,118"/>
+        <path d="M170,140 L110,140"/>
+      </g>
+      <g class="sm-node" data-s="parado"><rect x="10" y="26" width="110" height="38" rx="10"/><text x="65" y="50" text-anchor="middle">Parado</text></g>
+      <g class="sm-node" data-s="correndo"><rect x="145" y="26" width="110" height="38" rx="10"/><text x="200" y="50" text-anchor="middle">Correndo</text></g>
+      <g class="sm-node" data-s="pausado"><rect x="145" y="120" width="110" height="38" rx="10"/><text x="200" y="144" text-anchor="middle">Pausado</text></g>
+      <g class="sm-node" data-s="encerrado"><rect x="10" y="120" width="110" height="38" rx="10"/><text x="65" y="144" text-anchor="middle">Encerrado</text></g>
+      <text x="130" y="190" text-anchor="middle">estado do relógio</text>
+    </svg>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--triagem)"></i>Triagem</span>
+    <span><i style="background:var(--mapeamento)"></i>Mapeamento</span>
+    <span><i style="background:var(--homologacao)"></i>Homologação</span>
+    <span><i style="background:var(--pausa)"></i>Pausa</span>
+    <span><i style="background:var(--neutro)"></i>Sem etapa (relógio parado)</span>
+  </div>
+</section>
+
+<!-- 4 -->
+<section>
+  <span class="step-num">4 · O exemplo do documento, em movimento</span>
+  <h2>Mapeamento, prioridade Alta, 24 horas úteis</h2>
+  <p class="muted">A solicitação entra no Mapeamento na <b>quinta às 10h</b>. Na sexta o analista abre uma pendência e o relógio pausa até o solicitante responder, na segunda às 15h. Aperte play ou arraste a barra.</p>
+
+  <div class="row" style="margin:10px 0">
+    <button id="play" class="primary">▶ Play</button>
+    <button id="reset">↺ Recomeçar</button>
+    <label class="row small" style="gap:6px"><input type="checkbox" id="withPause" checked> Com a pausa da pendência</label>
+  </div>
+  <input type="range" id="scrub" min="0" max="10000" value="0" aria-label="Linha do tempo">
+
+  <div class="sim-top" style="margin-top:12px">
+    <div>
+      <svg id="cal" viewBox="0 0 700 330" role="img" aria-label="Calendário da semana com horas consumidas"></svg>
+      <div class="legend">
+        <span><i style="background:var(--work)"></i>Horário útil</span>
+        <span><i style="background:var(--mapeamento)"></i>Hora consumida</span>
+        <span><i style="background:var(--pausa);opacity:.55"></i>Pausado</span>
+        <span><i style="background:var(--estouro)"></i>Depois do prazo (atraso)</span>
+      </div>
+    </div>
+    <div class="gauge">
+      <div class="small muted" id="clockNow">—</div>
+      <div class="big" id="consumed">0 h</div>
+      <div class="small muted">de 24 h úteis</div>
+      <div class="bar"><div class="fill" id="fill"></div>
+        <div class="mark" style="left:50%"><span>50%</span></div>
+        <div class="mark" style="left:80%"><span>80%</span></div>
+        <div class="mark" style="left:100%"><span>100%</span></div>
+      </div>
+      <div>Relógio: <span class="state" id="state">—</span></div>
+      <ul id="log" aria-live="polite"></ul>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:12px" id="simNote"></p>
+</section>
+
+<!-- 5 -->
+<section>
+  <span class="step-num">5 · A tabela de prazos</span>
+  <h2>Etapa × prioridade (valores ainda hipotéticos)</h2>
+  <p class="muted">Clique numa célula. A Triagem só tem a coluna "Sem prioridade" porque a prioridade é calculada <i>durante</i> a triagem: no começo dela, a prioridade ainda não existe.</p>
+  <div class="tablewrap"><table id="matrix"></table></div>
+  <div class="explain" id="mExplain" style="margin-top:12px;min-height:0"></div>
+</section>
+
+<!-- 6 -->
+<section>
+  <span class="step-num">6 · Experimente</span>
+  <h2>Calculadora de prazo final</h2>
+  <p class="muted">Calendário padrão: seg. a sex., 9h–12h e 13h–18h (8 h úteis por dia), sem pausas. É a "pré-visualização" prevista no SLA-F12.</p>
+  <div class="row">
+    <label>Etapa <select id="cStage"><option>Triagem</option><option selected>Mapeamento</option><option>Homologação</option></select></label>
+    <label>Prioridade <select id="cPrio"><option>Sem prioridade</option><option>Baixa</option><option>Média</option><option selected>Alta</option><option>Crítica</option></select></label>
+    <label>Início <select id="cDay"><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4" selected>Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select></label>
+    <input type="time" id="cTime" value="10:00" aria-label="Hora de início" step="900">
+    <label class="row small" style="gap:6px"><input type="checkbox" id="cHol"> Próxima segunda é feriado</label>
+  </div>
+  <div class="explain" id="cOut" style="margin-top:12px;min-height:0" aria-live="polite"></div>
+</section>
+
+<!-- 7 -->
+<section>
+  <span class="step-num">7 · Regra do "snapshot"</span>
+  <h2>Mudar a política não mexe em quem já está correndo</h2>
+  <p class="muted">Quando uma etapa começa, o relógio "tira uma foto" do prazo vigente. Assim, uma edição do Admin não faz centenas de solicitações estourarem (ou se salvarem) de uma vez.</p>
+  <div class="row" style="margin-bottom:12px"><button id="snapBtn" class="primary">Admin muda Mapeamento/Alta de 24 h para 16 h</button><button id="snapReset">↺</button></div>
+  <div class="snap">
+    <div class="req"><div class="small muted">Solicitação A · Mapeamento começou <b>antes</b> da mudança</div><div class="tg" id="snapA">24 h</div><div class="small" id="snapAt">Prazo vigente</div></div>
+    <div class="req" id="snapBox"><div class="small muted">Solicitação B · Mapeamento começa <b>depois</b> da mudança</div><div class="tg" id="snapB">—</div><div class="small" id="snapBt">Ainda não começou</div></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section>
+  <span class="step-num">8 · Quem vê o quê</span>
+  <h2>O SLA é interno</h2>
+  <div class="grid g2">
+    <div class="card"><h3>👩‍💼 Analista, Gestor, Admin</h3><p class="small">Etapa atual, prazo, consumo, prazo final projetado, pausas e alertas na fila, no detalhe e no dashboard (taxa de cumprimento).</p></div>
+    <div class="card"><h3>🙋 Solicitante (painel público)</h3><p class="small">Nada de SLA. Continua vendo apenas o status e a <i>previsão de conclusão</i> publicada pela equipe.</p></div>
+    <div class="card"><h3>⚙️ Só o Admin</h3><p class="small">Cria, edita, ativa e desativa políticas. Toda alteração vai para a auditoria com o valor anterior e o novo.</p></div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section>
+  <span class="step-num">9 · Como entregar</span>
+  <h2>Sete fatias, cada uma testável sozinha</h2>
+  <div class="slices">
+    <div class="slice"><b>A · Política</b>Tela de cadastro: calendário, feriados, tabela de prazos, etapas. <span class="muted">É o aceite do RF10.</span></div>
+    <div class="slice"><b>B · Motor</b>Função pura que calcula horas úteis. O exemplo da seção 4 vira teste.</div>
+    <div class="slice"><b>C · Relógio</b>Histórico de mudanças de status e um relógio por solicitação.</div>
+    <div class="slice"><b>D · Pausas</b>Automática (pendência) e manual (terceiro/fornecedor).</div>
+    <div class="slice"><b>E · Visível</b>Atraso e consumo na fila, no detalhe, no dashboard e no relatório.</div>
+    <div class="slice"><b>F · Alertas</b>Notificação no sistema e e-mail opcional.</div>
+    <div class="slice"><b>G · BI</b>Exportar relógios e pausas.</div>
+  </div>
+  <p class="small muted" style="margin-top:10px">Bloqueio importante: hoje <b>não existe tabela de histórico de status</b>. Sem ela, não dá para saber quando cada etapa começou e terminou (decisão D12, antes da fatia C).</p>
+</section>
+
+<!-- 10 -->
+<section>
+  <span class="step-num">10 · O que ainda precisa ser decidido</span>
+  <h2>Decisões em aberto, em uma frase cada</h2>
+  <div id="decisions"></div>
+</section>
+
+<footer>Resumo visual do documento "Política de SLA Parametrizável — MAAT v2.0 (RF10)", versão 0.1. Valores numéricos são hipóteses do documento.</footer>
+</main>
+
+<script>
+/* ---------- utilidades de calendário ---------- */
+const DAY = 1440;
+const DOW_NAMES = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const pad = n => String(n).padStart(2,'0');
+const hhmm = m => pad(Math.floor(m/60)) + ':' + pad(m%60);
+function isWorkMinute(dow, mod){ if(dow===0||dow===6) return false; return (mod>=540&&mod<720)||(mod>=780&&mod<1080); }
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- 3. percurso ---------- */
+const STAGE_COLOR = {Triagem:'--triagem',Mapeamento:'--mapeamento','Homologação':'--homologacao',Pausa:'--pausa','—':'--neutro',Fim:'--ok'};
+const JOURNEY = [
+  {k:'solicitacao_enviada', st:'Triagem', s:'correndo', t:'O solicitante envia o formulário. <b>O relógio da Triagem começa</b>. Ainda não há prioridade, então vale o prazo "Sem prioridade" (8 h úteis).'},
+  {k:'aguardando_triagem', st:'Triagem', s:'correndo', t:'Esperar na fila também é tempo da equipe: <b>o relógio continua correndo</b>.'},
+  {k:'em_triagem', st:'Triagem', s:'correndo', t:'O analista tria e calcula a prioridade (ex.: <b>Alta</b>). O relógio da Triagem segue.'},
+  {k:'pendente_de_informacoes', st:'Pausa', s:'pausado', t:'O analista abre uma pendência para o solicitante. <b>O relógio pausa</b> e guarda o que já foi consumido. Esse tempo não é culpa da equipe.'},
+  {k:'em_triagem', st:'Triagem', s:'correndo', t:'O solicitante respondeu. <b>O relógio retoma de onde parou</b>, não do zero.'},
+  {k:'aguardando_mapeamento', st:'Mapeamento', s:'correndo', t:'A Triagem acaba (cumprida ou não) e <b>começa um novo relógio, o do Mapeamento</b>, já com o prazo da prioridade Alta (24 h).'},
+  {k:'em_mapeamento', st:'Mapeamento', s:'correndo', t:'Mapeamento em andamento. O relógio corre só em horário útil.'},
+  {k:'em_analise_de_viabilidade', st:'Mapeamento', s:'correndo', t:'Ainda é etapa de Mapeamento: o mesmo relógio continua.'},
+  {k:'priorizado', st:'—', s:'parado', t:'Status <b>sem etapa</b>: o relógio para. Ficar no backlog esperando vaga não é medido nesta versão.'},
+  {k:'em_desenvolvimento', st:'—', s:'parado', t:'Desenvolvimento está <b>fora do SLA nesta versão</b> (decisão D5). Relógio parado.'},
+  {k:'em_homologacao', st:'Homologação', s:'correndo', t:'Começa o <b>relógio da Homologação</b> (Alta = 16 h úteis).'},
+  {k:'concluido', st:'Fim', s:'encerrado', t:'Status terminal: <b>o ciclo de SLA termina</b>. Cada etapa fica registrada como cumprida ou descumprida, e isso alimenta a taxa de cumprimento do dashboard.'}
+];
+let jStep = 0;
+const flow = document.getElementById('flow');
+JOURNEY.forEach((j,i)=>{const c=document.createElement('span');c.className='chip';c.textContent=j.k;c.style.borderColor='var('+STAGE_COLOR[j.st]+')';c.style.borderLeft='5px solid var('+STAGE_COLOR[j.st]+')';flow.appendChild(c);});
+function renderJourney(){
+  [...flow.children].forEach((c,i)=>{c.classList.toggle('on',i===jStep);c.classList.toggle('done',i<jStep);});
+  const j = JOURNEY[jStep];
+  const label = j.st==='—'?'Sem etapa':j.st==='Fim'?'Ciclo encerrado':j.st==='Pausa'?'Pausa (etapa de origem: Triagem)':'Etapa: '+j.st;
+  document.getElementById('jExplain').innerHTML = `<span class="pill"><span class="dot" style="background:var(${STAGE_COLOR[j.st]})"></span>${label}</span><p style="margin-top:10px"><code>${j.k}</code></p><p>${j.t}</p>`;
+  document.querySelectorAll('.sm-node').forEach(n=>{const on=n.dataset.s===j.s;n.classList.toggle('on',on);n.querySelector('rect').style.stroke=on?css(STAGE_COLOR[j.st]):'';});
+  document.getElementById('jCount').textContent = `passo ${jStep+1} de ${JOURNEY.length}`;
+  document.getElementById('jPrev').disabled = jStep===0;
+  document.getElementById('jNext').disabled = jStep===JOURNEY.length-1;
+}
+document.getElementById('jPrev').onclick=()=>{if(jStep>0){jStep--;renderJourney();}};
+document.getElementById('jNext').onclick=()=>{if(jStep<JOURNEY.length-1){jStep++;renderJourney();}};
+
+/* ---------- 4. simulação ---------- */
+const SIM_DAYS = [{n:'Quinta',dow:4},{n:'Sexta',dow:5},{n:'Sábado',dow:6},{n:'Domingo',dow:0},{n:'Segunda',dow:1},{n:'Terça',dow:2},{n:'Quarta',dow:3}];
+const START = 600, TARGET = 24*60;
+const PAUSE = [1*DAY+540, 4*DAY+900];
+const T0 = 8*60, TEND = 6*DAY + 18*60;
+let withPause = true, sim = null, cursor = T0, playing = false;
+
+function buildSim(){
+  const N = 7*DAY, counted = new Uint8Array(N), consumed = new Int32Array(N+1);
+  for(let t=0;t<N;t++){
+    const d=Math.floor(t/DAY), m=t%DAY;
+    const paused = withPause && t>=PAUSE[0] && t<PAUSE[1];
+    counted[t] = (t>=START && !paused && isWorkMinute(SIM_DAYS[d].dow,m)) ? 1 : 0;
+    consumed[t+1] = consumed[t] + counted[t];
+  }
+  const at = v => { for(let t=0;t<N;t++) if(consumed[t+1]>=v) return t+1; return null; };
+  const ev = [{t:START,txt:'Entra em Mapeamento. Relógio começa.'}];
+  ev.push({t:18*60,txt:'Fim do expediente: 7 h consumidas.'});
+  if(withPause){ ev.push({t:PAUSE[0],txt:'Pendência aberta: relógio <b>pausado</b> com 7 h.',c:'--pausa'}); ev.push({t:PAUSE[1],txt:'Solicitante respondeu: relógio <b>retomado</b> de 7 h.',c:'--pausa'}); }
+  [[50,'🔔 Alerta de 50 %'],[80,'🔔 Alerta de 80 %'],[100,'⛔ 100 %: prazo atingido']].forEach(([p,txt])=>{const t=at(TARGET*p/100);if(t!==null)ev.push({t,txt,c:p===100?'--estouro':'--accent'});});
+  ev.sort((a,b)=>a.t-b.t);
+  return {counted, consumed, ev, deadline: at(TARGET)};
+}
+const fmtSim = t => SIM_DAYS[Math.min(6,Math.floor(t/DAY))].n + ' ' + hhmm(t%DAY);
+
+const cal = document.getElementById('cal');
+const X0=90, X1=690, H0=7, H1=19, ROW=44, Y0=26;
+const xOf = mod => X0 + (mod/60 - H0)/(H1-H0)*(X1-X0);
+function segments(d, pred){ // intervalos contíguos de minutos dentro do dia que satisfazem pred
+  const out=[]; let s=null;
+  for(let m=H0*60;m<=H1*60;m++){ const ok = m<H1*60 && pred(d*DAY+m); if(ok&&s===null)s=m; if(!ok&&s!==null){out.push([s,m]);s=null;} }
+  return out;
+}
+function drawCal(){
+  const NS='http://www.w3.org/2000/svg'; let h='';
+  for(let hr=H0; hr<=H1; hr+=2){ h+=`<text x="${xOf(hr*60)}" y="16" text-anchor="middle">${pad(hr)}h</text>`; }
+  SIM_DAYS.forEach((day,d)=>{
+    const y = Y0 + d*ROW;
+    h+=`<text x="0" y="${y+22}">${day.n}</text>`;
+    h+=`<rect x="${X0}" y="${y+4}" width="${X1-X0}" height="${ROW-12}" rx="5" fill="var(--surface-2)"/>`;
+    segments(d, t=>isWorkMinute(day.dow,t%DAY)).forEach(([a,b])=>h+=`<rect x="${xOf(a)}" y="${y+4}" width="${xOf(b)-xOf(a)}" height="${ROW-12}" rx="3" fill="var(--work)"/>`);
+    if(withPause) segments(d, t=>t>=PAUSE[0]&&t<PAUSE[1]).forEach(([a,b])=>h+=`<rect x="${xOf(a)}" y="${y+4}" width="${xOf(b)-xOf(a)}" height="${ROW-12}" fill="var(--pausa)" opacity=".28"/>`);
+    h+=`<g id="fill${d}"></g>`;
+  });
+  h+=`<line id="cursor" x1="0" x2="0" y1="0" y2="0" stroke="var(--text)" stroke-width="2"/>`;
+  cal.innerHTML = h;
+}
+function drawFill(){
+  for(let d=0; d<7; d++){
+    let h='';
+    const segs = segments(d, t=>sim.counted[t] && t<cursor);
+    segs.forEach(([a,b])=>{
+      const t0=d*DAY+a, t1=d*DAY+b, dl=sim.deadline;
+      if(dl!==null && t1>dl && t0<dl){ h+=`<rect x="${xOf(a)}" y="${Y0+d*ROW+4}" width="${xOf(dl-d*DAY)-xOf(a)}" height="${ROW-12}" rx="3" fill="var(--mapeamento)"/>`; h+=`<rect x="${xOf(dl-d*DAY)}" y="${Y0+d*ROW+4}" width="${xOf(b)-xOf(dl-d*DAY)}" height="${ROW-12}" rx="3" fill="var(--estouro)"/>`; }
+      else h+=`<rect x="${xOf(a)}" y="${Y0+d*ROW+4}" width="${xOf(b)-xOf(a)}" height="${ROW-12}" rx="3" fill="${dl!==null&&t0>=dl?'var(--estouro)':'var(--mapeamento)'}"/>`;
+    });
+    document.getElementById('fill'+d).innerHTML = h;
+  }
+  const d=Math.floor(cursor/DAY), m=cursor%DAY, c=document.getElementById('cursor');
+  const vis = m>=H0*60 && m<=H1*60;
+  c.setAttribute('x1',xOf(m)); c.setAttribute('x2',xOf(m)); c.setAttribute('y1',Y0+d*ROW); c.setAttribute('y2',Y0+d*ROW+ROW-4); c.style.opacity = vis?1:0;
+}
+let shownEvents = 0;
+function renderSim(){
+  drawFill();
+  const used = sim.consumed[Math.min(cursor,7*DAY)];
+  document.getElementById('clockNow').textContent = fmtSim(cursor);
+  const hrs = used/60;
+  document.getElementById('consumed').textContent = (Number.isInteger(hrs)?hrs:hrs.toFixed(1)).toString().replace('.',',') + ' h';
+  const pct = Math.min(100, used/TARGET*100);
+  const fill = document.getElementById('fill'); fill.style.width = pct+'%'; fill.style.background = used>=TARGET?'var(--estouro)':'var(--mapeamento)';
+  let st, col;
+  const t = cursor;
+  if(t<START){st='Parado (ainda não entrou na etapa)';col='--neutro';}
+  else if(withPause && t>=PAUSE[0] && t<PAUSE[1]){st='Pausado';col='--pausa';}
+  else if(sim.counted[Math.min(t,7*DAY-1)]){ st = used>=TARGET ? `Correndo, estourado (+${hhmm(used-TARGET)} de atraso)` : 'Correndo'; col = used>=TARGET?'--estouro':'--mapeamento'; }
+  else {st='Fora do expediente (não conta)';col='--neutro';}
+  const s=document.getElementById('state'); s.textContent=st; s.style.color='var('+col+')';
+  const evs = sim.ev.filter(e=>e.t<=cursor);
+  const log = document.getElementById('log');
+  if(evs.length!==shownEvents){
+    log.innerHTML = evs.map((e,i)=>`<li class="${shownEvents>=0&&i>=shownEvents?'new':''}"><span class="t">${fmtSim(e.t)}</span><span${e.c?` style="color:var(${e.c})"`:''}>${e.txt}</span></li>`).reverse().join('');
+    shownEvents = evs.length;
+  }
+  document.getElementById('scrub').value = Math.round((cursor-T0)/(TEND-T0)*10000);
+}
+function setNote(){
+  document.getElementById('simNote').innerHTML = withPause
+    ? `Com a pausa, o prazo final é <b>${fmtSim(sim.deadline)}</b>. Desmarque "Com a pausa" para comparar: sem ela, seria terça às 10:00.`
+    : `Sem a pausa, o prazo final é <b>${fmtSim(sim.deadline)}</b>. Sem a pausa, os dias em que a equipe só esperava a resposta do solicitante contariam contra ela. É para isso que a pausa existe.`;
+}
+function resetSim(){ sim = buildSim(); drawCal(); cursor=T0; shownEvents=-1; renderSim(); setNote(); }
+let last=0;
+function tick(ts){
+  if(!playing) return;
+  const dt = last? Math.min(50, ts-last) : 16; last = ts;
+  const working = sim.counted[Math.min(cursor,7*DAY-1)];
+  cursor += Math.round(dt * (working? 1.3 : 7));
+  if(cursor>=TEND){cursor=TEND; playing=false; document.getElementById('play').textContent='▶ Play';}
+  renderSim();
+  if(playing) requestAnimationFrame(tick);
+}
+document.getElementById('play').onclick = e => {
+  if(cursor>=TEND) { cursor=T0; shownEvents=-1; }
+  playing=!playing; e.target.textContent = playing?'⏸ Pausar animação':'▶ Play'; last=0; if(playing) requestAnimationFrame(tick);
+};
+document.getElementById('reset').onclick = () => { playing=false; document.getElementById('play').textContent='▶ Play'; cursor=T0; shownEvents=-1; renderSim(); };
+document.getElementById('withPause').onchange = e => { withPause=e.target.checked; const c=cursor; resetSim(); cursor=c; shownEvents=-1; renderSim(); };
+document.getElementById('scrub').oninput = e => { playing=false; document.getElementById('play').textContent='▶ Play'; cursor = Math.round(T0 + e.target.value/10000*(TEND-T0)); shownEvents=-1; renderSim(); };
+
+/* ---------- 5. matriz ---------- */
+const PRIOS = ['Sem prioridade','Baixa','Média','Alta','Crítica'];
+const MATRIX = { 'Triagem':[8,null,null,null,null], 'Mapeamento':[null,80,40,24,16], 'Homologação':[null,40,24,16,8] };
+const STAGE_VAR = {'Triagem':'--triagem','Mapeamento':'--mapeamento','Homologação':'--homologacao'};
+function targetFor(stage, prio){
+  const row = MATRIX[stage], i = PRIOS.indexOf(prio);
+  if(row[i]!=null) return {h:row[i], why:'célula própria'};
+  if(row[0]!=null) return {h:row[0], why:'sem célula para essa prioridade; vale a coluna "Sem prioridade" (RN-SLA-08)'};
+  return {h:null, why:'sem célula e sem "Sem prioridade": a etapa não tem SLA, o relógio não mede nada (RN-SLA-08)'};
+}
+function renderMatrix(sel){
+  let h='<tr><th>Etapa</th>'+PRIOS.map(p=>`<th>${p}</th>`).join('')+'</tr>';
+  Object.keys(MATRIX).forEach(st=>{
+    h+=`<tr><th style="text-align:left"><span class="dot" style="background:var(${STAGE_VAR[st]});margin-right:6px"></span>${st}</th>`;
+    MATRIX[st].forEach((v,i)=>{ const isSel = sel && sel[0]===st && sel[1]===i; h+=`<td class="cell ${v==null?'empty':''} ${isSel?'sel':''}" data-st="${st}" data-i="${i}" tabindex="0">${v==null?'—':v+' h'}</td>`; });
+    h+='</tr>';
+  });
+  const tb=document.getElementById('matrix'); tb.innerHTML=h;
+  tb.querySelectorAll('td.cell').forEach(td=>{const go=()=>{const st=td.dataset.st,i=+td.dataset.i;renderMatrix([st,i]);explainCell(st,i);};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};});
+}
+function explainCell(st,i){
+  const r = targetFor(st, PRIOS[i]);
+  const days = r.h? ` São ${(r.h/8).toString().replace('.',',')} dia(s) de trabalho de 8 h.` : '';
+  document.getElementById('mExplain').innerHTML = `<b>${st} · ${PRIOS[i]}</b>: ${r.h? r.h+' horas úteis':'sem SLA'} <span class="muted">(${r.why})</span>.${days}`;
+}
+
+/* ---------- 6. calculadora ---------- */
+function calc(){
+  const stage=document.getElementById('cStage').value, prio=document.getElementById('cPrio').value;
+  const dow0=+document.getElementById('cDay').value, [hh,mm]=document.getElementById('cTime').value.split(':').map(Number);
+  const hol=document.getElementById('cHol').checked;
+  const r = targetFor(stage, prio); const out=document.getElementById('cOut');
+  if(!r.h){ out.innerHTML = `<b>Sem SLA</b> para ${stage} com "${prio}". <span class="muted">${r.why}.</span>`; return; }
+  const need=r.h*60; let used=0, t=(hh*60+mm), dayIdx=0;
+  const holIdx = ((1-dow0+7)%7)||7; // índice do dia da próxima segunda
+  let firstCount=null;
+  for(let guard=0; guard<60*DAY; guard++){
+    const dIdx=Math.floor(t/DAY), dow=(dow0+dIdx)%7, m=t%DAY;
+    const isHol = hol && dIdx===holIdx;
+    if(!isHol && isWorkMinute(dow,m)){ if(firstCount===null) firstCount=t; used++; if(used>=need){ t++; break; } }
+    t++;
+  }
+  const dIdx=Math.floor(t/DAY), dow=(dow0+dIdx)%7;
+  const fDay = Math.floor(firstCount/DAY), fDow=(dow0+fDay)%7;
+  const weeks = dIdx>=7 ? ` (${Math.floor(dIdx/7)} semana(s) depois)` : (dIdx>0? '' : ' (mesmo dia)');
+  const late = firstCount!==(hh*60+mm) ? `<br><span class="muted">O início caiu fora do expediente: o relógio só começa a contar em <b>${DOW_NAMES[fDow]} ${hhmm(firstCount%DAY)}</b>.</span>` : '';
+  out.innerHTML = `Prazo de <b>${r.h} h úteis</b> (${r.why}).<br>Prazo final: <b style="font-size:20px">${DOW_NAMES[dow]}, ${hhmm(t%DAY)}</b>${weeks}.${late}${hol?'<br><span class="muted">A segunda-feira foi pulada por ser feriado.</span>':''}`;
+}
+['cStage','cPrio','cDay','cTime','cHol'].forEach(id=>document.getElementById(id).addEventListener('input',calc));
+
+/* ---------- 7. snapshot ---------- */
+document.getElementById('snapBtn').onclick=()=>{
+  document.getElementById('snapAt').innerHTML='Continua com <b>24 h</b>: a "foto" foi tirada quando a etapa começou.';
+  document.getElementById('snapB').textContent='16 h';
+  document.getElementById('snapBt').innerHTML='Começou depois: usa o <b>novo</b> prazo.';
+  document.getElementById('snapBox').classList.add('changed');
+};
+document.getElementById('snapReset').onclick=()=>{
+  document.getElementById('snapAt').textContent='Prazo vigente'; document.getElementById('snapB').textContent='—';
+  document.getElementById('snapBt').textContent='Ainda não começou'; document.getElementById('snapBox').classList.remove('changed');
+};
+
+/* ---------- 10. decisões ---------- */
+const DEC = [
+  ['D1','RF10 é "Política de SLA" (DLR v2.0) ou "Preencher área e gestor" (revisão 2.1)?','Manter RF10 = SLA e renumerar o outro.','P.O. + Gerente de Projeto'],
+  ['D2','Quais são os prazos reais? Os da tabela são chute.','Subir os valores como seed editável e validar com o cliente.','Cliente'],
+  ['D3','O que é "critério de priorização manual"?','Regra de quando e como o analista troca a prioridade calculada.','P.O. + Negócio'],
+  ['D4','Pausa por terceiro vira status novo?','Não: é uma pausa com motivo, sem mexer no catálogo de status.','Arquitetura + P.O.'],
+  ['D5','Desenvolvimento entra no SLA?','Fora nesta versão; dá para mapear depois.','Cliente'],
+  ['D6','Trocar a prioridade no meio da etapa recalcula o prazo?','Sim, mantendo o que já foi consumido.','P.O.'],
+  ['D7','Editar a política afeta relógios em curso?','Não (snapshot, seção 7).','P.O. + Arquitetura'],
+  ['D8','Uma política só ou várias por categoria?','Várias, com uma padrão; associação por categoria opcional.','P.O.'],
+  ['D9','Escalonamento automático entra?','Não; só alertas por enquanto.','P.O. + Cliente'],
+  ['D10','Reabertura e duplicadas nas métricas?','Reabertura = novo ciclo; duplicada encerra sem contar.','P.O. + Negócio'],
+  ['D11','Permissão nova ou reaproveitar a de configurações?','Reaproveitar portal_config:* agora.','Arquitetura'],
+  ['D12','Histórico de status: ler da auditoria ou criar tabela?','Criar tabela de transições. É bloqueio da fatia C.','Arquitetura'],
+  ['D13','Depois da pendência, o relógio volta para qual etapa?','A etapa de origem; o status de retorno é outra questão.','Arquitetura + P.O.'],
+  ['D14','Mapeamento começa em aguardando_mapeamento ou em_mapeamento?','Em aguardando_mapeamento: esperar o agendamento é tempo da equipe.','Cliente']
+];
+document.getElementById('decisions').innerHTML = DEC.map(([id,q,r,w])=>`<details><summary>${id} · ${q}</summary><p class="small" style="margin:8px 0 0"><b>Recomendação:</b> ${r}<br><span class="muted">Quem decide: ${w}</span></p></details>`).join('');
+
+/* ---------- init ---------- */
+renderJourney();
+resetSim();
+renderMatrix(['Mapeamento',3]); explainCell('Mapeamento',3);
+calc();
+</script>
+</body>
+</html>
