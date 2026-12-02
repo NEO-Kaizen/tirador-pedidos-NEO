@@ -2,8 +2,8 @@
 
 **Issue:** [#32 — PRODUTO - Refinar regras de SLA das solicitações](https://github.com/NEO-Kaizen/tirador-pedidos-NEO/issues/32)
 
-**Responsável:** Time de Produto
-**Status:** Em revisão
+**Responsável:** Matheus Dellias
+**Status:** Em andamento
 **Arquivo:** `docs/produto/regras-sla.md`
 
 ---
