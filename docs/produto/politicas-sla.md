@@ -231,13 +231,15 @@ O SLA retoma quando a resposta ou dependência for registrada como recebida no M
 
 ## 10. Alertas e notificações
 
-As notificações de SLA ocorrem dentro da plataforma MAAT. Não são enviadas ao solicitante nem por e-mail ou telefone nesta primeira versão.
+Os alertas relacionados ao consumo do SLA são direcionados aos responsáveis internos pela solicitação, e não ao solicitante.
 
 | Consumo do SLA | Comportamento |
 | --- | --- |
 | 70% | Indicador visual de atenção. |
 | 90% | Uma notificação ao responsável por ciclo de SLA. |
 | 100% | Alerta de vencimento ao responsável e aos Administradores; indicador visual persistente enquanto vencido. |
+
+O solicitante não recebe notificações sobre o percentual de consumo, aproximação do vencimento ou violação do SLA. Para ele, a informação disponibilizada é a estimativa de conclusão da solicitação, conforme as regras da seção 11.
 
 Regras adicionais:
 
@@ -255,22 +257,27 @@ Observação sobre recálculos retroativos:
 
 O solicitante visualiza uma **data estimada de conclusão**, não os indicadores internos do SLA.
 
+A estimativa de conclusão é individual por solicitação. Cada solicitação possui sua própria previsão de conclusão, calculada de acordo com seu andamento e as condições específicas do fluxo.
+
+A política de SLA estabelece os critérios globais utilizados nesse cálculo, como calendário de dias úteis, prazos das etapas, regras de contabilização e condições de pausa.
+
+O cálculo da estimativa deve considerar, conforme aplicável:
+- A etapa atual da solicitação e as etapas ainda pendentes;
+- O tempo de permanência nas etapas;
+- Os períodos de pausa, que não representam consumo de SLA;
+- O tempo de permanência em Backlog;
+- O prazo definido manualmente para a etapa de Desenvolvimento, quando aplicável.
+
+A estimativa deve ser atualizada quando ocorrerem mudanças no fluxo que impactem a previsão de conclusão.
+
+**Importante:** a estimativa representa uma previsão de conclusão, não uma garantia de entrega. A fórmula exata de cálculo e o tratamento de situações sem prazo de Desenvolvimento definido ou sem previsão de saída do Backlog permanecem sujeitos à validação com o Produto.
+
 Não exibir ao solicitante:
 
 - percentual de consumo;
 - metas internas por etapa;
 - situação interna de atenção ou vencimento;
 - prioridade e informações internas protegidas.
-
-A previsão deve:
-
-- considerar os prazos previstos nas etapas do fluxo;
-- considerar o prazo manual de Desenvolvimento;
-- considerar o tempo de permanência em Backlog;
-- ser atualizada quando houver mudança relevante no fluxo, nos prazos ou no planejamento;
-- ser identificada como estimativa, não como garantia.
-
-A fórmula exata de cálculo, inclusive como projetar permanência futura em Backlog ou tratar etapas/ciclos sem prazo, ainda precisa de validação. Até essa decisão, a interface não deve apresentar uma data calculada com premissas ocultas.
 
 Perfis internos continuam tendo acesso aos indicadores de SLA segundo suas permissões.
 
