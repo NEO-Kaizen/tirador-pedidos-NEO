@@ -158,7 +158,7 @@ A correspondência conceitual com ITIL permanece:
 - Testes / validação → homologação;
 - Resolvida / cancelada → terminal.
 
-Consulte [`product-response v4 — Mapeamento Motor de Status (tabela complementar).md`](./product-response%20v4%20—%20Mapeamento%20Motor%20de%20Status%20(tabela%20complementar).md) e [`politicas-sla.md`](./politicas-sla.md) para os detalhes.
+Consulte [`politicas-sla.md`](./politicas-sla.md) para os detalhes.
 
 ---
 

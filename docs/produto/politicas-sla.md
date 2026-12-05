@@ -59,7 +59,7 @@ A política define como o MAAT mede prazos, aplica prioridade, registra pausas, 
 
 ### 3.1. Etapas
 
-O catálogo de etapas é **fixo e criado por migration** — não é seed configurável. Administradores **não criam etapas arbitrárias no MVP**. O seed de statuses (Anexo A do contrato) é dado de fábrica editável; não confundir com o catálogo de etapas. IDs: `1=assignment`, `2=triage`, `3=mapping`, `4=development`, `5=homologation`. No contrato, `stageId`/`nextStageId` usam IDs; o código é apenas legível.
+O catálogo de etapas é **fixo e criado por migration** — não é seed configurável. Administradores **não criam etapas arbitrárias no MVP**. O seed de statuses é dado de fábrica editável; não confundir com o catálogo de etapas. IDs: `1=assignment`, `2=triage`, `3=mapping`, `4=development`, `5=homologation`. No contrato, `stageId`/`nextStageId` usam IDs; o código é apenas legível.
 
 | Etapa | Requisito | Fonte da meta | Âncora core |
 |---|---|---|---|
@@ -93,7 +93,7 @@ O catálogo de etapas é **fixo e criado por migration** — não é seed config
 
 ### 3.3. Grade dos 17 status
 
-Esta é a tabela normativa de negócio. O seed de statuses fica em `docs/produto/portal-config-statuses-amend.md` Anexo A; o catálogo de etapas é fixo por migration, não seed.
+Esta é a tabela normativa de negócio. O catálogo de etapas é fixo por migration; o seed de statuses é dado de fábrica editável.
 
 | # | Status | Core | Etapa | `nextStageId` | Modo | Observação |
 |---|---|---|---|---|---|---|
@@ -397,7 +397,7 @@ Identificadores finais a confirmar no RBAC. Pausar/retomar é uma transição de
 
 ### 8.3. Auditoria
 
-Registrar no mínimo: versão da política; calendário/feriados/exceções; meta por etapa, `slaEnabled`, `nextStageId` e modo; início/fim de ciclo com consumo; pausas (statusId, statusName snapshot, slaMode, stageId, justificativa, dependência, autor, início/fim); esperas (statusId, statusName snapshot, slaMode, stageId, justificativa/dependência, duração); decisões e latência; score/prioridade; **alteração manual de prioridade com autor e justificativa**; **prazo de desenvolvimento, alterações, limites e responsáveis**; **override com valor anterior/novo e justificativa**; mudanças de etapa, devoluções e ciclos de homologação; entrada/saída de espera; cancelamento/conclusão/reabertura; alertas e escalonamentos; etapas puladas; “sem próximo passo”; configurações anteriores. Nomes de eventos: `contratos/audit/audit.md` (AU6); payload mínimo definido nesta seção.
+Registrar no mínimo: versão da política; calendário/feriados/exceções; meta por etapa, `slaEnabled`, `nextStageId` e modo; início/fim de ciclo com consumo; pausas (statusId, statusName snapshot, slaMode, stageId, justificativa, dependência, autor, início/fim); esperas (statusId, statusName snapshot, slaMode, stageId, justificativa/dependência, duração); decisões e latência; score/prioridade; **alteração manual de prioridade com autor e justificativa**; **prazo de desenvolvimento, alterações, limites e responsáveis**; **override com valor anterior/novo e justificativa**; mudanças de etapa, devoluções e ciclos de homologação; entrada/saída de espera; cancelamento/conclusão/reabertura; alertas e escalonamentos; etapas puladas; “sem próximo passo”; configurações anteriores. O payload mínimo dos eventos de auditoria está definido nesta seção.
 
 ---
 
@@ -453,11 +453,7 @@ Registrar no mínimo: versão da política; calendário/feriados/exceções; met
 - `diretrizes-itil-neo.md` — alinhamento conceitual; regras migradas.
 - `business-logic.md` — score, faixas, transição e auditoria.
 - `fluxos/triagem-e-priorizacao.md` e `fluxos/registro-de-mapeamento.md` — fluxos.
-- `product-response v4 — Mapeamento Motor de Status (tabela complementar).md` — motor de status.
-- `portal-config-statuses-amend.md` — contrato/seed técnico.
-- `Requisitos.md` e `users-and-profiles.md` — requisitos e perfis.
-- `contratos/audit/audit.md` — eventos de auditoria.
-- Documentos `docs/rules/*` e `docs/rbac.md` da proposta anterior pertencem ao repositório do backend; não referenciados aqui.
+- `users-and-profiles.md` — requisitos e perfis.
 - PR #53 — referência legada; não prevalece.
 
 ---
