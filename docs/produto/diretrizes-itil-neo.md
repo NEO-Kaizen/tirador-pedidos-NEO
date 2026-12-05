@@ -126,101 +126,39 @@ Para eliminar conflitos de responsabilidade e estabelecer uma linha clara de pre
 
 ---
 
-#### 5. Gestão de Nível de Serviço: Regras e Acordos de SLA (Alinhamento ITIL SLM)
+#### 5. Gestão de Nível de Serviço: alinhamento ITIL SLM
 
-A prática de **Gerenciamento de Nível de Serviço (_Service Level Management - SLM_)** do ITIL v4 visa definir, monitorar e gerenciar metas realistas e focadas em valor para o atendimento dos usuários. No Tirador de Pedidos NEO, essa prática é operacionalizada de forma ágil através de regras claras baseadas em **horas úteis** e no status de colaboração do solicitante.
+> **As regras normativas de SLA foram consolidadas em [`politicas-sla.md`](./politicas-sla.md) v2.0.** Esta seção mantém apenas o alinhamento conceitual ITIL. Matriz, calendário, pausas, alertas, etapas, status core/customizáveis, override manual e indicadores estão no documento canônico.
 
-Isso impede que a equipe técnica seja indevidamente penalizada quando o andamento de uma solicitação depender de uma ação ou resposta do usuário.
+A prática de **Gerenciamento de Nível de Serviço (_Service Level Management - SLM_)** do ITIL v4 orienta o MAAT a definir metas realistas e a não penalizar a equipe quando o andamento depender do solicitante.
 
-##### 5.1. Unidade de Contagem Operacional
+O MAAT operacionaliza essa prática com:
 
-Para garantir um alinhamento realista com a capacidade de entrega e o horário comercial da empresa, a contagem de SLA adota o seguinte padrão para o MVP:
+- horas úteis e calendário oficial;
+- etapa de distribuição/atribuição separada da triagem;
+- pausa por dependência do solicitante (terceiro/fornecedor via status dedicado, se configurado);
+- espera em Backlog/carteira sem consumo de SLA;
+- metas por etapa e prioridade, com override manual justificado;
+- indicadores internos e previsão de conclusão para o solicitante.
 
-- **Unidade de Medida:** Horas úteis (segunda-feira a sexta-feira).
-- **Jornada de Trabalho:** 8 horas úteis por dia útil.
-- **Exclusões:** Finais de semana e feriados nacionais não entram no cômputo da contagem.
-
-##### 5.2. Matriz de SLA do NEO por Etapa e Prioridade
-
-O prazo de SLA é inversamente proporcional à prioridade atribuída à demanda (calculada de forma automatizada na Seção 3 através da Calculadora de Score). Quanto mais alta a prioridade, menor o prazo de atendimento.
-
-A matriz de SLA proposta engloba três etapas fundamentais do ciclo de vida:
-
-| Etapa Operacional | Baixa (Score 10-19) | Média (Score 20-29) | Alta (Score 30-39) | Crítica (Score 40-50) |
-| :---------------- | :------------------ | :------------------ | :----------------- | :-------------------- |
-| **Triagem**       | 40h úteis (5 dias)  | 24h úteis (3 dias)  | 16h úteis (2 dias) | 8h úteis (1 dia)      |
-| **Mapeamento**    | 80h úteis (10 dias) | 56h úteis (7 dias)  | 40h úteis (5 dias) | 24h úteis (3 dias)    |
-| **Homologação**   | 40h úteis (5 dias)  | 24h úteis (3 dias)  | 16h úteis (2 dias) | 8h úteis (1 dia)      |
-
-_Nota: Prazos expressos considerando uma jornada padrão de 8 horas úteis por dia._
-
-##### 5.3. Ciclo de Vida da Contagem (Início, Pausa, Retomada e Encerramento)
-
-O comportamento do contador de SLA varia dinamicamente ao longo das transições de status da solicitação, evitando gargalos de conformidade e garantindo a co-criação de valor:
-
-1. **Início da Contagem:** O SLA é iniciado automaticamente quando a solicitação ingressa na respectiva etapa operacional:
-   - **Triagem:** Iniciado ao entrar no status **Aguardando triagem** (Status 2).
-   - **Mapeamento:** Iniciado ao entrar no status **Aguardando mapeamento** (Status 5).
-   - **Homologação:** Iniciado ao entrar no status **Em homologação** (Status 15).
-   - _O prazo de atendimento aplicado considerará a prioridade da solicitação no exato momento de entrada na etapa._
-2. **Pausa do SLA (Co-criação e Colaboração):** O SLA é pausado de imediato quando o progresso técnico depender exclusivamente de informações adicionais ou ações por parte do Solicitante.
-   - **Status de Pausa:** **Pendente de informações** (Status 4).
-   - **Regra de Pausa:** Durante o período de pausa, o contador visual deixa de avançar e o tempo acumulado até então é integralmente preservado. O período de espera do usuário não é contabilizado no SLA, protegendo a métrica de produtividade interna da equipe do NEO.
-3. **Retomada do SLA:** Quando o Solicitante interage com a plataforma fornecendo as informações solicitadas, a contagem do SLA é retomada.
-   - **Regra de Retomada:** A contagem continua exatamente do ponto onde parou. **O SLA nunca é reiniciado do zero após uma pausa**. (Exemplo: se uma solicitação com SLA de 24h consumiu 6h úteis antes de ser pausada, ela retomará com exatamente 18h restantes).
-4. **Ausência de SLA no Backlog:** Solicitações no status **Backlog** (Status 12) não possuem SLA operacional ativo. A contagem de SLA só começa quando a solicitação for ativamente puxada para uma etapa que possua SLA definido.
-5. **Encerramento do SLA:** O SLA é finalizado e encerrado definitivamente quando a solicitação atinge qualquer um dos seguintes status finais:
-   - **Concluído** (Status 16)
-   - **Cancelado** (Status 17)
-   - **Não elegível** (Status 10)
-   - **Direcionado para outra área** (Status 13)
-
-##### 5.4. Gatilhos Visuais e Indicadores de Monitoramento na Interface
-
-Alinhado com o princípio ITIL de manter os fluxos simples, práticos e visuais (_Keep it simple and practical_), o Portal NEO adota um monitoramento em tempo real por percentual de tempo consumido e status de pausa:
-
-- **🟢 Verde (Dentro do Prazo):** De **0% a 69%** do prazo do SLA consumido. Indica que o atendimento está progredindo normalmente.
-- **🟡 Amarelo (Próximo do Vencimento):** De **70% a 99%** do prazo do SLA consumido. Serve de alerta visual para o mapeador/administrador priorizar a ação técnica.
-- **🔴 Vermelho (SLA Vencido):** **100% ou mais** do prazo do SLA consumido. Indica atraso operacional na entrega da etapa.
-- **⏸️ Status de Pausa:** Quando o SLA está pausado, a contagem horária congela e a interface exibe de forma clara: `SLA pausado`.
-
-##### 5.5. Registro Histórico de SLA para Auditoria
-
-Para fins de auditoria de conformidade, melhoria contínua (_Continual Improvement_) e análise de capacidade de atendimento, todos os marcos temporais de SLA de cada solicitação devem ser persistidos no banco de dados. O histórico de auditoria registrará:
-
-- Data e hora exatas do início da contagem por etapa;
-- Log de pausas (timestamp de entrada em "Pendente de informações") e justificativas;
-- Log de retomadas (timestamp de retorno);
-- Alterações de prioridade no meio do ciclo e seu impacto no recálculo do prazo restante;
-- Timestamp exato de encerramento do SLA.
+Consulte [`politicas-sla.md`](./politicas-sla.md) para valores, regras de ativação, defaults e critérios de aceite.
 
 ---
 
-#### 6. Nomenclatura e Status de Ciclo de Vida (17 Status) para Auditoria e Conformidade
+#### 6. Nomenclatura e status de ciclo de vida
 
-A matriz de status do NEO possui **17 status funcionais** que garantem a micro-rastreabilidade de cada demanda do MVP. Para garantir a governança e permitir auditorias de TI externas sem poluir o acompanhamento visual do Solicitante, os status internos do NEO são correlacionados ao **Ciclo de Vida de Ciclo Único de ITIL v4**.
+> A matriz de 17 status e o comportamento de SLA por status estão definidos no documento canônico. O motor v4 é a fonte da verdade para `isCore`, `isPublic`, `isTerminal`, `triageMode`, `mappingMode` e `isRestricted`; a política de SLA adiciona `stageId`, `nextStageId` e `slaMode`.
 
-A tabela abaixo descreve essa equivalência de nomenclatura corporativa e integra as regras de controle de SLA de cada etapa.
+A correspondência conceitual com ITIL permanece:
 
-| Status no NEO                       | Categoria / Estado ITIL v4 Equivalente            | Descrição Operacional e Gatilhos de Mudança                                                        | Visibilidade do Solicitante | Comportamento do SLA                                                     |
-| ----------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------ |
-| **1. Solicitação enviada**          | _Submitted_ (Submetida)                           | Demanda persistida no banco pelo solicitante. Aguarda geração física de protocolo.                 | Sim                         | **Sem contagem ativa** (Aguardando processamento inicial)                |
-| **2. Aguardando triagem**           | _Queued_ (Em Fila de Entrada)                     | Inserida de forma automática na Fila Centralizada à espera de triagem.                             | Sim                         | **Início da contagem de SLA da Triagem** (SLA ativo conforme prioridade) |
-| **3. Em triagem**                   | _Under Assessment_ (Sob Avaliação)                | Analista abre os detalhes para iniciar a avaliação. O sistema dispara esse status.                 | Sim                         | **Contagem ativa** de SLA da Triagem                                     |
-| **4. Pendente de informações**      | _Pending User_ (Pendente com Usuário)             | Analista identifica falta de dados cruciais e envia notificação de pendência em tela.              | Sim                         | **Pausa do SLA** (O contador congela e preserva o tempo decorrido)       |
-| **5. Aguardando mapeamento**        | _Approved for Diagnostics_ (Diagnóstico Pendente) | Demanda aprovada na triagem. O Administrador define o técnico responsável.                         | Sim                         | **Início da contagem de SLA do Mapeamento** (SLA ativo)                  |
-| **6. Mapeamento agendado**          | _Diagnostics Scheduled_ (Diagnóstico Agendado)    | Reunião de mapeamento de processos agendada formalmente fora da plataforma.                        | Sim                         | **Contagem ativa** de SLA do Mapeamento                                  |
-| **7. Em mapeamento**                | _In Diagnostics_ (Diagnóstico em Execução)        | Reunião ou sessões de análise de processo estão ocorrendo na data agendada.                        | Sim                         | **Contagem ativa** de SLA do Mapeamento                                  |
-| **8. Em análise de viabilidade**    | _Under Feasibility Study_ (Estudo de Viabilidade) | Equipe técnica do NEO avalia se o processo mapeado é passível de automação.                        | Sim                         | **Contagem ativa** de SLA do Mapeamento                                  |
-| **9. Elegível**                     | _Qualified_ (Qualificada)                         | Demanda atende a todos os critérios operacionais e de escopo do NEO.                               | Sim                         | **Encerra o SLA do Mapeamento** (Aguardando priorização)                 |
-| **10. Não elegível**                | _Ineligible_ (Não Qualificada)                    | Demanda rejeitada por estar fora do escopo ou sem viabilidade técnico-operacional.                 | Sim                         | **Encerra o SLA definitivamente**                                        |
-| **11. Priorizado**                  | _Prioritized in CIR_ (Oportunidade Priorizada)    | Score calculado coloca a solicitação em nível destacado para execução prioritária.                 | Sim                         | **Sem contagem ativa** (Demandas priorizadas em carteira)                |
-| **12. Backlog**                     | _Backlog_ (Backlog Técnico)                       | Aprovada, porém retida no banco para aguardar alocação futura de capacidade técnica.               | Sim                         | **Sem SLA ativo** (Contagem suspensa no backlog)                         |
-| **13. Direcionado para outra área** | _Transferred_ (Transferida)                       | Identificada como necessidade viável, mas que deve ser executada por outra célula ou time técnico. | Sim                         | **Encerra o SLA definitivamente**                                        |
-| **14. Em desenvolvimento**          | _Implementation_ (Em Execução de Solução)         | O desenvolvimento da automação ou melhoria foi iniciado (Scripts, fluxos, robôs RPA).              | Sim                         | **Sem contagem ativa** (Etapa de desenvolvimento técnico no MVP)         |
-| **15. Em homologação**              | _Testing & Validation_ (Em Homologação)           | A solução está em fase de testes conjuntos e validação do usuário final na ponta.                  | Sim                         | **Início da contagem de SLA da Homologação** (SLA ativo)                 |
-| **16. Concluído**                   | _Resolved & Closed_ (Concluída / Encerrada)       | Entrega finalizada de forma bem-sucedida, com resultados validados e documentados.                 | Sim                         | **Encerra o SLA definitivamente**                                        |
-| **17. Cancelado**                   | _Canceled_ (Cancelada)                            | Demanda cancelada internamente por duplicidade, descontinuidade do processo ou desistência.        | Sim                         | **Encerra o SLA definitivamente**                                        |
+- Submetida / em fila / triagem → etapa de triagem;
+- Pendente com usuário → pausa;
+- Diagnóstico / viabilidade → etapa de mapeamento;
+- Implementação → desenvolvimento;
+- Testes / validação → homologação;
+- Resolvida / cancelada → terminal.
+
+Consulte [`politicas-sla.md`](./politicas-sla.md) para os detalhes.
 
 ---
 
@@ -248,7 +186,7 @@ Para evitar que o Portal NEO herde as burocracias rígidas das ferramentas tradi
 ##### 7.4. Gerenciamento de Nível de Serviço (_Service Level Management - SLM_) - **Operacionalizado via Regras de SLA Flexíveis**
 
 - **A Prática Original:** Estabelece contratos rígidos de nível de serviço (SLA), com acordos formais tripartites de tempos de resposta, penalidades financeiras e painéis complexos de monitoramento de metas em tempo real.
-- **Aplicação Prática no NEO:** Em vez de adotar SLAs contratuais punitivos típicos de terceirizadas que engessam a TI tradicional, o Portal NEO adota o modelo de **SLA de Horas Úteis com Pausa Dinâmica** detalhado na Seção 5. Esse modelo une o controle operacional necessário com a flexibilidade da co-criação de valor (pausa no status de pendência com o solicitante). Isso elimina a rigidez prejudicial de ITSM corporativo enquanto mantém as metas operacionais transparentes e monitoradas por meio de gatilhos visuais.
+- **Aplicação Prática no NEO:** Em vez de adotar SLAs contratuais punitivos típicos de terceirizadas que engessam a TI tradicional, o Portal NEO adota o modelo de **SLA de Horas Úteis com Pausa Dinâmica** detalhado em [`politicas-sla.md`](./politicas-sla.md). Esse modelo une o controle operacional necessário com a flexibilidade da co-criação de valor (pausa no status de pendência com o solicitante). Isso elimina a rigidez prejudicial de ITSM corporativo enquanto mantém as metas operacionais transparentes e monitoradas por meio de gatilhos visuais.
 
 ---
 

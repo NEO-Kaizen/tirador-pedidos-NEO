@@ -48,7 +48,7 @@ O sistema utiliza um fluxo padronizado contendo **17 status** para garantir rast
 | **9**  | Elegível                    | Demanda validada e qualificada para priorização | Manual pelo Analista/Admin                       |
 | **10** | Não elegível                | Demanda encerrada (com justificativa de recusa) | Manual pelo Analista (Justificativa obrigatória) |
 | **11** | Priorizado                  | Alocado no backlog priorizado do NEO            | Manual pelo Admin (pós-priorização)              |
-| **12** | Backlog                     | Demanda no banco de ideias para execução futura | Manual pelo Admin                                |
+| **12** | Backlog                     | Demanda no banco de ideias para execução futura | Conclusão de triagem/mapeamento ou Admin (bypass) |
 | **13** | Direcionado para outra área | Direcionado para a área competente externa      | Manual pelo Analista (Justificativa obrigatória) |
 | **14** | Em desenvolvimento          | Construção da solução técnica em progresso      | Manual pelo Analista/Admin                       |
 | **15** | Em homologação              | Solicitante testando a solução entregue         | Manual pelo Analista/Admin                       |
