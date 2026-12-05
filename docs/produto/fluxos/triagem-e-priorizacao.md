@@ -49,7 +49,7 @@ flowchart TD
     - _Complexidade Estimada:_ Nível técnico percebido da intervenção.
 4.  **Cálculo Automático de Score:** O sistema calcula a soma simples ou ponderada dos pontos (variando de 10 a 50 pontos), classificando-a nas faixas de prioridade estabelecidas (Baixa, Média, Alta ou Crítica).
 5.  **Definição do Resultado da Triagem (Elegibilidade):** O analista clica na caixa de decisão de elegibilidade e escolhe o desfecho operacional:
-    - _Elegível:_ Demanda aprovada para mapeamento. O status avança para **Aguardando mapeamento**.
+    - _Elegível:_ Demanda aprovada. O ciclo de triagem é encerrado e a solicitação entra em **Elegível** como espera de priorização (`close_cycle_wait`). Depois da priorização, segue para **Priorizado**, **Backlog** ou **Aguardando mapeamento**, conforme a decisão.
     - _Não Elegível:_ Demanda rejeitada por não-aderência. **O preenchimento do campo descritivo de justificativa da decisão torna-se obrigatório no sistema**. O status vira **Não elegível**.
     - _Direcionada para Outra Área:_ Demanda fora do escopo do NEO, mas útil a outro núcleo. O analista preenche obrigatoriamente a justificativa e a área destinatária, e o status vira **Direcionado para outra área**.
     - _Duplicada:_ O sistema exige a inserção do protocolo da demanda principal e o status vira **Cancelado**.

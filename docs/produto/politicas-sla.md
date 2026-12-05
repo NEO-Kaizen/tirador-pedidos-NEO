@@ -3,419 +3,478 @@
 | Campo | Informação |
 |---|---|
 | **Autor(a)** | Sabrina Souza |
+| **Revisão** | Time de Produto — simplificação editorial com restauração de regras e correções de consistência; decisões de produto preservadas. §5.5 formaliza comportamento antes indefinido do override. |
 | **Data de criação** | 04/12/2026 |
 | **Última atualização** | 04/12/2026 |
-| **Versão** | 1.0 |
+| **Versão** | 2.2 (simplificada) |
+| **Status** | Em revisão — proposta para validação |
+| **Documento canônico** | `docs/produto/politicas-sla.md` |
+| **Substitui** | `docs/produto/regras-sla.md` e as seções 5 e 6 de `docs/produto/diretrizes-itil-neo.md` |
+| **Issue** | [#32 — PRODUTO - Refinar regras de SLA das solicitações](https://github.com/NEO-Kaizen/tirador-pedidos-NEO/issues/32) |
 
-> **Natureza deste documento:** política de negócio para orientar o comportamento esperado do sistema.
+> **Fonte única normativa de SLA do MAAT.** `regras-sla.md` e as seções 5–6 de `diretrizes-itil-neo.md` são apenas histórico/conceito. Esta política define comportamento de negócio; não define banco, cronjobs, contratos jurídicos ou penalidades externas.
 
-## 1. Objetivo e abrangência
+---
 
-Esta política define como o MAAT mede prazos de atendimento, aplica prioridades, registra pausas, informa vencimentos e preserva o histórico de cada solicitação.
+## 1. Objetivo e escopo
 
-Ela orienta Produto, desenvolvimento, QA, dados e demais squads responsáveis por fila, triagem, mapeamento, desenvolvimento, homologação, permissões, notificações, previsão de conclusão, auditoria e relatórios.
+A política define como o MAAT mede prazos, aplica prioridade, registra pausas, esperas e decisões, informa vencimentos, calcula a previsão de conclusão e preserva o histórico.
 
-Há uma única política global aplicável às solicitações. A solicitação recebe a versão vigente no momento de sua criação; uma reabertura usa a política vigente na data da reabertura.
+**Abrange:** todas as solicitações; todos os status, inclusive customizáveis; distribuição/atribuição, triagem, mapeamento, desenvolvimento e homologação; pausa, espera, decisão, encerramento, cancelamento e reabertura; indicadores, alertas, permissões, auditoria, métricas e relatórios.
 
-## 2. Conceitos e estado atual
+**Não abrange:** penalidades contratuais; integração automática com agendas; e-mail/mensageria externa; custo/capacidade/produtividade por analista; SLA de fornecedor além do registro da dependência.
+
+---
+
+## 2. Conceitos
 
 | Termo | Significado |
-| --- | --- |
-| **Idade da solicitação** | Tempo total desde a criação. Inclui expediente, período fora do expediente e permanência em Backlog. |
-| **Tempo por Status** | Tempo registrado em cada Status a partir das movimentações. É uma métrica de fluxo e não equivale ao consumo de SLA. |
-| **Meta de etapa** | Limite de tempo útil para concluir uma etapa, conforme a prioridade e a matriz desta política; em Desenvolvimento, é um prazo manual. |
-| **Tempo consumido de SLA** | Tempo transcorrido dentro do calendário oficial enquanto o relógio da etapa está ativo. |
-| **Tempo pausado** | Período em que uma dependência registrada suspende o consumo do SLA. A idade continua aumentando. |
-| **Primeira ação interna** | Primeiro atendimento substantivo da equipe após a abertura. |
-| **Prazo desejado** | Data informada pelo solicitante. É independente das metas de SLA. |
-| **Backlog** | Solicitação já analisada e considerada elegível para execução, mas aguardando capacidade, planejamento ou alocação. |
-| **Ciclo de etapa** | Uma execução de uma etapa para uma solicitação. Um retorno a uma etapa anterior abre novo ciclo; os anteriores permanecem no histórico. |
+|---|---|
+| **Etapa (Stage)** | Unidade estável de medição. Catálogo fixo do MVP: `assignment`, `triage`, `mapping`, `development`, `homologation`. |
+| **Status** | Rótulo configurável da posição atual; pode ser core ou customizável. Não é etapa. |
+| **`slaMode`** | Comportamento do relógio: `consume`, `pause`, `wait`, `close_cycle`, `close_cycle_wait`, `close_terminal`, `none`. |
+| **`nextStageId`** | ID da etapa de destino de um status de distribuição: `2` (triage) ou `3` (mapping). |
+| **Core** | Status vital cuja identidade e comportamento não podem ser alterados; garante o caminho crítico mesmo sem customizáveis. |
+| **Ciclo de SLA** | Uma execução de uma etapa: etapa, política, meta, consumo, pausas e resultado. |
+| **Meta de etapa** | Limite em tempo útil conforme prioridade e matriz; em Desenvolvimento, prazo manual com default/bounds. |
+| **Tempo consumido** | Tempo transcorrido no calendário oficial enquanto o relógio da etapa está ativo. |
+| **Tempo pausado** | Período em que uma dependência registrada suspende o consumo; a idade continua. |
+| **Tempo de espera** | Período em priorização/carteira/backlog; não consome SLA, mas é registrado e entra na previsão. |
+| **Espera (`sla_wait`)** | Intervalo em priorização/carteira/backlog; não consome SLA, mas a duração é registrada. |
+| **Decisão (`slaState=decision`)** | Estado posterior a encerramento por decisão; não consome SLA e não é espera. A latência é lida pelo tempo por Status. |
+| **Resultado de SLA** | `cumprido`, `violado`, `não classificado`, `não aplicável`, `cancelado` ou `pulada`. |
+| **Resultado de negócio** | Decisão da etapa (elegível, não elegível, direcionado, backlog, duplicado, cancelado, devolvido etc.); fica no resultado da triagem/mapeamento/homologação, conforme a etapa, não no nome do status. |
+| **Idade** | Tempo total desde a criação, incluindo expediente, fora do expediente, pausas, esperas e decisões. |
+| **Tempo por Status** | Tempo em cada status; métrica de fluxo, **não** consumo de SLA. |
+| **Prazo desejado** | Data informada pelo solicitante; independente da meta de SLA. |
+| **Previsão de conclusão** | Data estimada ao solicitante; não é garantia e não expõe indicadores internos. |
+
+> **Regra de ouro:** idade, tempo por Status, prazo desejado, tempo de espera, latência de decisão e consumo de SLA são métricas distintas; nenhuma substitui a outra.
+>
+> Nomes como `Elegível`, `Não elegível`, `Backlog` e `Direcionado` são rótulos de posição/legado; o **resultado de negócio** permanece no resultado da triagem/mapeamento/homologação.
+
+---
+
+## 3. Modelo
+
+### 3.1. Etapas
+
+O catálogo de etapas é **fixo e criado por migration** — não é seed configurável. Administradores **não criam etapas arbitrárias no MVP**. O seed de statuses (Anexo A do contrato) é dado de fábrica editável; não confundir com o catálogo de etapas. IDs: `1=assignment`, `2=triage`, `3=mapping`, `4=development`, `5=homologation`. No contrato, `stageId`/`nextStageId` usam IDs; o código é apenas legível.
+
+| Etapa | Requisito | Fonte da meta | Âncora core |
+|---|---|---|---|
+| `assignment` | Obrigatória | Matriz por `nextStageId`; default 4h | 1 (→ triagem) e 5 (→ mapeamento) |
+| `triage` | Obrigatória | Matriz | 3 |
+| `mapping` | Obrigatória | Matriz | 7 |
+| `development` | Opcional | Default + mínimo/máximo + alvo manual | 14 (custom) |
+| `homologation` | Opcional | Matriz | 15 (custom) |
+
+`pause`, `wait`, `close_cycle`, `close_cycle_wait` e `close_terminal` são **modos**, não etapas, e não têm meta própria. `triageMode`/`mappingMode` do motor v4 são **permissões de transição**; **não** são etapas e **não devem ser usados para medição de SLA**.
+
+### 3.2. Status core
+
+**Conjunto core: 1, 3, 4, 5, 7, 16 e 17.** Core não pode ser renomeado, desativado ou excluído; `stageId`, `nextStageId` e `slaMode` são imutáveis; o próprio status define o motivo.
+
+| Status | Garantia |
+|---|---|
+| 1 `Solicitação enviada` | Distribuição/atribuição para triagem. |
+| 3 `Em triagem` | Triagem e custódia técnica. |
+| 4 `Pendente de informações` | Pausa por dependência do solicitante e complementação. |
+| 5 `Aguardando mapeamento` | Distribuição/atribuição para mapeamento. |
+| 7 `Em mapeamento` | Etapa de mapeamento em execução. |
+| 16 `Concluído` | Encerramento bem-sucedido. |
+| 17 `Cancelado` | Encerramento por cancelamento. |
+
+- **2** é alias de distribuição→triagem; a âncora é 1.
+- **5** é core porque ancora a distribuição→mapeamento; sem ela, a espera por mapeador/agendamento não seria medida.
+- **14/15** são opcionais; quando existem e são percorridas, o SLA integral se aplica; quando não, são `não aplicáveis`.
+- **9/10/11/12/13** não são core: 9/12 são decisão + espera; 11 é espera; 10/13 são decisões de negócio. O resultado estável é o código de resultado da triagem/mapeamento/homologação, conforme a etapa, não o rótulo do status.
+- Customizáveis **nunca** são terminais; somente 16/17 encerram a solicitação.
+
+### 3.3. Grade dos 17 status
+
+Esta é a tabela normativa de negócio. O seed de statuses fica em `docs/produto/portal-config-statuses-amend.md` Anexo A; o catálogo de etapas é fixo por migration, não seed.
+
+| # | Status | Core | Etapa | `nextStageId` | Modo | Observação |
+|---|---|---|---|---|---|---|
+| 1 | Solicitação enviada | ✅ | 1 | 2 | `consume` | Distribuição→triagem. |
+| 2 | Aguardando triagem | — | 1 | 2 | `consume` | Alias de distribuição→triagem. |
+| 3 | Em triagem | ✅ | 2 | — | `consume` | Trabalho de triagem. |
+| 4 | Pendente de informações | ✅ | — | — | `pause` | Motivo `requester`. |
+| 5 | Aguardando mapeamento | ✅ | 1 | 3 | `consume` | Distribuição→mapeamento. |
+| 6 | Mapeamento agendado | — | 3 | — | `consume` | Trabalho de mapeamento/agendamento. |
+| 7 | Em mapeamento | ✅ | 3 | — | `consume` | Trabalho de mapeamento. |
+| 8 | Em análise de viabilidade | — | 3 | — | `consume` | Trabalho de mapeamento. |
+| 9 | Elegível | — | — | — | `close_cycle_wait` | Fecha ciclo e abre espera `prioritization`. |
+| 10 | Não elegível | — | — | — | `close_cycle` | Decisão; sem SLA ativo. |
+| 11 | Priorizado | — | — | — | `wait` | Motivo `portfolio`. |
+| 12 | Backlog | — | — | — | `close_cycle_wait` | Motivo `backlog`; fecha ciclo e espera. |
+| 13 | Direcionado para outra área | — | — | — | `close_cycle` | Decisão; sem SLA ativo. |
+| 14 | Em desenvolvimento | — | 4 | — | `consume` | Exige prazo manual. |
+| 15 | Em homologação | — | 5 | — | `consume` | Etapa opcional. |
+| 16 | Concluído | ✅ | — | — | `close_terminal` | Encerra com sucesso. |
+| 17 | Cancelado | ✅ | — | — | `close_terminal` | Encerra por cancelamento. |
+
+Múltiplos status podem compartilhar etapa/modo; são aliases. O motor não depende do nome do status, apenas de etapa, `nextStageId` e modo. **Motivo implícito (não é campo):** 4 `requester`; 9 `prioritization`; 11 `portfolio`; 12 `backlog`; terceiro/outros = status dedicado configurado. O significado de cada modo está em **§3.5**; os campos e validações do status estão em **§3.6**.
+
+### 3.4. Status customizáveis
+
+Novo status nasce com `isCore=false`, `isTerminal=false`, `stageId=null`, `nextStageId=null`, `slaMode=none`, `isActive=true`.
+
+A combinação válida de modo/campos está em **§3.5**; o significado e as validações de cada campo estão em **§3.6**.
+
+Efeitos: renomear não altera SLA/histórico porque cada pausa/espera guarda snapshot de `statusId`, `statusName`, `slaMode` e `stageId` **da etapa de origem do ciclo** (o status de pausa/espera tem `stageId` nulo); alterar etapa/modo vale para novas entradas (ciclos ativos preservam o snapshot); desativar impede novas entradas mas ciclos existentes continuam; desativar ou alterar `slaMode` de status com pausa/espera aberta é bloqueado até concluir/migrar; se o status de origem for desativado durante a pausa, a retomada exige migração para status equivalente antes de sair da pausa; desativar o último status de etapa obrigatória é bloqueado; o último de etapa opcional é bloqueado com ciclos ativos, senão a etapa fica indisponível/não aplicável; reordenar não altera SLA.
+
+### 3.5. Modos de SLA
+
+**Modo não é etapa.** `consume`, `pause`, `wait`, `close_cycle`, `close_cycle_wait`, `close_terminal` e `none` são comportamentos do relógio; não têm meta própria e não substituem `stageId`/`nextStageId`. `triageMode`/`mappingMode` são permissões de transição, **não** modos de SLA.
+
+| Modo | O que faz | Campos obrigatórios | Fecha ciclo? | Abre espera? | Resultado típico | Detalhe |
+|---|---|---|---|---|---|---|
+| `none` | Não altera SLA; ciclo ativo continua. | — | Não | Não | — | §3.6 |
+| `consume` | Inicia/continua o ciclo da etapa. | `stageId`; `nextStageId` só se `stageId=1` | Não | Não | — | §4/§6.1 |
+| `pause` | Pausa o ciclo ativo. | — | Não | Não | `paused` | §6.2 |
+| `wait` | Encerra o ciclo ativo como `não aplicável` e registra espera. | — | Sim | Sim | `não aplicável` | §6.3 |
+| `close_cycle` | Encerra o ciclo por decisão, sem espera. | — | Sim | Não | `cumprido`/`violado`/`não classificado` | §6.5 |
+| `close_cycle_wait` | Encerra o ciclo por decisão e abre espera. | — | Sim | Sim | `cumprido`/`violado`/`não classificado` + espera | §6.4 |
+| `close_terminal` | Encerra o ciclo e a solicitação. | `isTerminal=true`, `isCore=true` | Sim | Não | `cumprido`/`violado`/`cancelado` | §6.6 |
+
+> Em `pause`, `wait` e `close_cycle_wait`, o motivo é o próprio status; não há campo.
+
+### 3.6. Campos de SLA do status
+
+| Campo | Tipo | Quando é obrigatório | Significado | Validação |
+|---|---|---|---|---|
+| `stageId` | inteiro/null | `slaMode=consume` | Etapa medida pelo ciclo. | Etapa ativa; `null` em `pause`, `wait`, `close_cycle`, `close_cycle_wait`, `close_terminal` e `none`. |
+| `nextStageId` | inteiro/null | `stageId=1` (`assignment`) | Etapa de destino da distribuição. | `2` (triage) ou `3` (mapping); `null` nos demais. |
+| `slaMode` | enum | Sempre | Comportamento do relógio. | `none`, `consume`, `pause`, `wait`, `close_cycle`, `close_cycle_wait`, `close_terminal`; default `none`. |
+| `isTerminal` | booleano | `slaMode=close_terminal` | Encerra a solicitação. | Só `true` em 16/17; customizável nunca é terminal. |
+| `isCore` | booleano | Status de fábrica | Garante existência/comportamento. | Core bloqueia `stageId`, `nextStageId` e `slaMode`; o próprio status define o motivo. |
+
+**Não há `pauseReason`/`waitReason`.** O motivo é o próprio status: 4=`requester`, 9=`prioritization`, 11=`portfolio`, 12=`backlog`. Para outro motivo, crie um status dedicado. Status core têm `stageId`, `nextStageId` e `slaMode` imutáveis. Customizável não pode ser terminal; `close_terminal` é reservado a 16/17.
 
-## 3. Funcionamento geral
+---
 
-1. A confirmação de recebimento ocorre quando a solicitação é criada.
-2. O prazo de primeira ação interna começa na criação e vence após quatro horas úteis.
-3. O relógio de Triagem também começa na criação. A solicitação ainda não tem prioridade.
-4. Após a análise e o cálculo do score, a prioridade é aplicada retroativamente ao ciclo de Triagem, considerando todo o tempo já consumido.
-5. Mapeamento e Homologação usam a prioridade vigente quando cada etapa começa; uma mudança de prioridade durante uma etapa também recalcula seu prazo retroativamente.
-6. Desenvolvimento recebe um prazo máximo manual, definido após o Mapeamento e antes de iniciar ou permanecer na etapa.
-7. Uma pausa válida exclui seu período do consumo e preserva o tempo acumulado.
-8. Backlog não consome SLA. Sua duração é registrada separadamente e considerada na previsão de conclusão.
-9. Cada conclusão, devolução, pausa, retomada, alteração de prioridade, prazo manual, cancelamento e reabertura deve ser rastreável.
+## 4. Regras por etapa
 
-## 4. Calendário oficial
+### 4.1. Distribuição/atribuição
 
-O MAAT deverá possuir um calendário global e parametrizável, utilizado como referência para o cálculo de todos os SLAs.
+Etapa genérica, repetida para triagem e mapeamento via `nextStageId`.
 
-| Parâmetro | Regra padrão |
-| --- | --- |
-| Dias úteis | Segunda a sexta-feira |
-| Expediente | 09h–12h e 13h–18h |
-| Intervalo | 12h–13h não contabilizado |
-| Jornada | 8 horas úteis por dia |
-| Fuso | `America/Sao_Paulo` |
-| Feriados | Feriados nacionais, estaduais e municipais devem ser cadastrados manualmente no calendário; os dias cadastrados não consomem SLA. |
-| Pontos facultativos | Contam como dias úteis, exceto quando cadastrados como feriados. |
+- **Início:** status com `stageId=1` — 1/2 para triagem; 5 para mapeamento.
+- **Meta padrão:** 4h em todas as prioridades nos dois contextos; parametrizável.
+- **Término:** responsável da etapa de destino atribuído, primeira ação substantiva, ou entrada na etapa de trabalho.
+- **Pausa/cancelamento:** pausa pelo status de pausa aplicável; cancelamento encerra como `cancelado`, **sem classificar como cumprido/violado**.
+- **Sem atribuição:** ciclo vence e alerta Administradores; a etapa de trabalho não inicia.
+- **Reatribuição:** não reinicia; é handoff.
+- **Remoção de responsável após início do trabalho:** não reabre a distribuição; gera alerta de **“sem responsável”** e o trabalho continua.
+- **Entrada direta na etapa de trabalho:** encerra a distribuição; o trabalho inicia no status de trabalho.
+- **Não reabertura:** a distribuição só inicia enquanto nenhuma etapa de trabalho começou; depois, status `assignment` é `none` e não cria ciclo.
 
-> O cálculo considera somente os minutos dentro do expediente e dos dias úteis. Noites, fins de semana, intervalo do almoço e feriados cadastrados não consomem prazo.
-Se a solicitação ou a retomada ocorrer fora do expediente, o consumo recomeça no próximo período útil. A idade da solicitação continua sendo contada desde sua criação.
+A distribuição→**triagem** é o relógio de **primeira ação interna**; a distribuição→**mapeamento** é handoff interno, não primeira ação. A primeira ação substantiva deve ser registrada no MAAT (ex.: atribuir responsável, salvar primeira análise, registrar primeira pendência, mover para etapa posterior — validar com Produto). Confirmação automática de recebimento não encerra a etapa.
 
-### 4.1. Parametrização e gerenciamento do calendário
+### 4.2. Triagem
 
-O calendário deverá permitir que usuários autorizados configurem:
+- **Início:** atribuição do responsável de triagem ou entrada em `Em triagem`, o que ocorrer primeiro, após a distribuição→triagem.
+- **Prioridade:** pode iniciar sem prioridade e **sem meta classificatória**; o estado é **aguardando classificação**. O prazo é aplicado retroativamente quando o score é calculado. O relógio não reinicia; se o consumo já exceder o prazo, o ciclo fica vencido. Preservam-se início, horário do score, prioridade e vencimento.
+- **Sem score:** o ciclo não é vencido; fica `não classificado` e aparece como pendência operacional para o Administrador.
+- **Pausa:** status 4 (seed) ou status dedicado configurado; pausa e retoma o mesmo ciclo.
+- **Reatribuição:** continua o mesmo ciclo; o novo analista herda o saldo.
+- **Término:** conclusão, saída para mapeamento, encerramento de ciclo, espera ou terminal.
+- **Não aplicável:** se a solicitação for direta a mapeamento, a triagem é `não aplicável` (pulo de fluxo, não bypass administrativo).
 
-- Dias considerados úteis na semana.
-- Horários de início e encerramento do expediente.
-- Intervalos não contabilizados, como almoço.
-- Feriados nacionais, estaduais e municipais.
-- Exceções de expediente, como dias com horário diferenciado.
-- Fuso horário utilizado no cálculo.
+### 4.3. Mapeamento
 
-**Regras de gerenciamento:**
+- **Início:** entrada em 6 `Mapeamento agendado`, 7 `Em mapeamento` ou 8 `Em análise de viabilidade`, após a distribuição→mapeamento. Se pular a distribuição, inicia no primeiro status de mapeamento.
+- **Escopo:** execução, viabilidade e conclusão; a espera por responsável/agendamento fica na distribuição→mapeamento.
+- **Prioridade:** vigente no início; alteração recalcula o ciclo ativo retroativamente.
+- **Pausa:** pelo status de pausa aplicável (seed: 4 solicitante; terceiro via status dedicado, se configurado); retoma o mesmo ciclo.
+- **Agendamento:** manual; sem integração automática com agendas.
+- **`scheduledFor`:** data/hora da reunião; **não** é meta de SLA nem previsão de entrega. Previsão usa `expectedDeliveryAt` ou equivalente; não sobrecarregar `scheduledFor`.
+- **Término:** conclusão, desenvolvimento/homologação, encerramento de ciclo, espera ou terminal.
 
-1. O calendário será global e compartilhado pelas solicitações do MAAT.
-2. Somente usuários com permissão específica poderão consultar e alterar suas configurações administrativas.
-3. Toda alteração deverá registrar o usuário responsável, a data e o horário da alteração e os valores anteriores e novos.
-4. Alterações no calendário deverão possuir uma data de início de vigência.
-5. Alterações com vigência futura deverão afetar também as solicitações que já estiverem em andamento, sem apagar o tempo anteriormente consumido.
-6. Alterações no calendário não deverão reiniciar os ciclos de SLA nem modificar os prazos definidos na política.
-7. O sistema deverá preservar o histórico das configurações anteriores do calendário.
+### 4.4. Desenvolvimento
 
-Os valores apresentados na tabela representam a configuração inicial padrão. Eles poderão ser alterados por usuários autorizados, respeitando as regras de vigência e auditoria.
+- **Início:** status com etapa `development` (14 ou alias).
+- **Meta:** manual, com default 40h, mínimo 4h e máximo 160h definidos na política.
+- **Responsável pelo prazo:** o responsável atual (`assigneeId` ou `mappingAssigneeId`) confirma/ajusta o default dentro dos limites, com justificativa. Sem responsável, o Administrador atribui e define. O Administrador pode alterar com `sla:override`.
+- **Obrigatoriedade:** a transição exige prazo válido; sem prazo, é bloqueada.
+- **Registro:** autor, data/hora, valor, justificativa e histórico.
+- **Prioridade:** não há matriz fixa; mudança de prioridade não altera o prazo manual.
+- **Pausa:** aplicável.
+- **Devolução de homologação:** encerra homologação e inicia novo ciclo de desenvolvimento com novo prazo manual.
+- **Término:** conclusão, retorno à homologação, encerramento de ciclo, espera ou terminal.
+- **Fora do MVP:** não existe `developmentAssigneeId`.
 
-## 5. Prazos por etapa e prioridade
+### 4.5. Homologação
 
-Todos os prazos abaixo são contados em horas úteis do calendário oficial. Os prazos de Desenvolvimento são definidos individualmente para cada solicitação.
+- **Início:** status com etapa `homologation` (15 ou alias).
+- **Aprovação:** encerra o ciclo; classificação `cumprido`/`violado` pelo tempo.
+- **Devolução formal:** encerra o ciclo; o resultado de SLA é `cumprido`/`violado` pelo tempo, e o resultado de negócio `devolvido` fica registrado na homologação. Inicia novo ciclo de desenvolvimento.
+- **Reenvio:** novo ciclo de homologação com a matriz vigente.
+- **Histórico:** cada ciclo individual, com tempo, resultado e responsável.
+- **Aprovação presumida:** não existe; o término da etapa não presume aprovação.
 
-| Etapa | Crítica | Alta | Média | Baixa | Marco medido |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Primeira ação interna | 4 h | 4 h | 4 h | 4 h | Criação até a primeira ação substantiva da equipe. |
-| Triagem | 8 h | 16 h | 24 h | 40 h | Criação/entrada na Triagem até a análise e classificação concluídas. |
-| Mapeamento | 24 h | 40 h | 56 h | 80 h | Entrada em Mapeamento até sua conclusão/resultado. |
-| Desenvolvimento | Definido manualmente | Definido manualmente | Definido manualmente | Definido manualmente | Prazo máximo de conclusão definido para a solicitação após o Mapeamento. |
-| Homologação | 8 h | 16 h | 24 h | 40 h | Entrada em Homologação até aprovação ou devolução formal. |
+### 4.6. Etapas opcionais
 
-### Primeira ação interna
+Dois controles distintos:
 
-O relógio começa na criação e é independente da prioridade. A confirmação automática de recebimento não o encerra. A ação que satisfaz esse marco deve ser registrada no MAAT.
+- `stage.isEnabled` — a etapa existe no fluxo.
+- `policy.stagePolicies[stageId].slaEnabled` — a etapa é medida naquela versão da política. É **por etapa**, não por contexto; `assignment` tem um único `slaEnabled`.
 
-### Triagem e classificação inicial
+Disponibilidade = `isEnabled` e ao menos um status ativo apontando. Etapa habilitada sem status ativo = erro (“habilitada, mas inalcançável”); desabilitada com status ativo = erro; desabilitada com ciclos ativos = bloqueia/migra. SLA desabilitado = etapa e status fluem, mas sem ciclo/meta/alerta/conformidade; o tempo por Status continua. SLA habilitado + status ativo + solicitação entra = SLA integral. Etapa desabilitada ou fora do caminho (pulo de fluxo) = `não aplicável`, fora do denominador. Padrão de fábrica: etapas e SLA habilitados, pois 14/15 existem no seed; a opcionalidade é por solicitação.
 
-A solicitação começa **sem prioridade**. Não se aplica prioridade provisória. O relógio de Triagem começa na criação/entrada na etapa e acumula tempo desde esse instante.
+---
 
-Quando o score definir a prioridade:
+## 5. Metas, prioridade, calendário e override
 
-- aplica-se o prazo dessa prioridade retroativamente, desde o início da Triagem;
-- o relógio não reinicia;
-- se o tempo consumido já for maior que o prazo, registra-se a etapa como vencida;
-- preservam-se os horários de início, cálculo do score, prioridade atribuída e vencimento, quando houver.
+### 5.1. Matriz
 
-Exemplo normativo: após 10 horas úteis em Triagem, o score classifica a solicitação como Crítica. O limite é 8 horas; o ciclo fica vencido em 2 horas.
+Prazos em **horas úteis**. Todos os valores são defaults de fábrica, editáveis por versão da política.
 
-### Mapeamento
+| Etapa | Contexto | Crítica | Alta | Média | Baixa | Marco |
+|---|---|---:|---:|---:|---:|---|
+| Distribuição | → triagem | 4h | 4h | 4h | 4h | Criação/entrada até atribuição ou primeira ação. |
+| Distribuição | → mapeamento | 4h | 4h | 4h | 4h | Entrada em `Aguardando mapeamento` até atribuição/agendamento. |
+| Triagem | — | 8h | 16h | 24h | 40h | Início até conclusão da análise. |
+| Mapeamento | — | 24h | 40h | 56h | 80h | Início do trabalho até conclusão. |
+| Desenvolvimento | — | Manual | Manual | Manual | Manual | Default/mín/máx; alvo por solicitação. |
+| Homologação | — | 8h | 16h | 24h | 40h | Entrada até aprovação/devolução formal. |
 
-O prazo começa quando a solicitação entra em Mapeamento e usa a prioridade vigente. O registro/agendamento é manual no fluxo atual; o SLA não pressupõe integração automática com agendas.
+### 5.2. Prioridade
 
-### Desenvolvimento
+Usa o mecanismo existente de 10 critérios, pontuação normalizada 10–50 e pesos configuráveis. Não há calculadora paralela.
 
-Após o Mapeamento, o responsável pela solicitação define um prazo máximo para concluir o Desenvolvimento. Esse prazo pode ser informado como data/hora final ou como prazo máximo previsto, conforme a forma de entrada que Produto aprovar.
+| Prioridade | Faixa |
+|---|---|
+| Baixa | 10,0–20,0 |
+| Média | 20,1–30,0 |
+| Alta | 30,1–40,0 |
+| Crítica | 40,1–50,0 |
 
-O prazo:
+Mudança de prioridade é retroativa ao ciclo ativo, não reinicia o relógio e preserva vencimento anterior e histórico. Se o consumo já exceder o novo limite, o ciclo passa a vencido. Em Desenvolvimento, não altera o prazo manual.
 
-- é obrigatório para iniciar ou manter a solicitação em Desenvolvimento;
-- é definido pelo responsável pela solicitação;
-- exige justificativa;
-- registra autor e data/hora da definição;
-- exige justificativa em cada alteração posterior;
-- mantém valores anteriores, novos valores, autores e datas no histórico;
-- não apaga tempo consumido nem registros anteriores de vencimento.
+### 5.3. Parametrização
 
-Não há matriz fixa para Desenvolvimento. O prazo e os critérios usados para defini-lo continuam sujeitos aos parâmetros de validação da seção 16.
+Por etapa: matriz por etapa/prioridade (incluindo os dois contextos de `assignment`), `slaEnabled` (não por contexto), default/mín/máx de desenvolvimento e alertas. Por política/calendário: calendário. Etapas customizadas são Fase 2.
 
-### Homologação
+Validações: valores positivos e dentro do máximo; matriz com todas as prioridades; `slaEnabled=false` não coexiste com meta ativa da mesma etapa; alterações exigem justificativa e nova versão; “restaurar padrões” é auditado.
 
-O relógio começa ao entrar em Homologação, com o prazo da prioridade vigente. A aprovação encerra o ciclo. Uma devolução formal para correção encerra aquele ciclo e inicia um ciclo de Desenvolvimento; após a correção e o reenvio, começa um novo ciclo de Homologação com a meta da matriz.
+**Responsabilidade:** matriz, `slaEnabled`, default/mín/máx de desenvolvimento e alertas por etapa = Administrador (`sla:manage`); override de triagem/mapeamento/homologação = Administrador (`sla:override`); alvo de desenvolvimento = responsável atual (`sla:set_stage_target`) e Administrador (`sla:override`).
 
-Cada ciclo de Homologação é armazenado individualmente, incluindo tempo consumido e resultado (aprovado ou devolvido). A classificação do ciclo devolvido como cumprido ou violado deve seguir a meta e o tempo transcorrido; nenhuma aprovação é presumida pelo simples fato de a etapa ter terminado.
+### 5.4. Calendário
 
-## 6. Prioridade e recálculo
+Global e parametrizável: seg–sex, 09h–12h e 13h–18h, intervalo 12h–13h não contabilizado, 8h úteis/dia, `America/Sao_Paulo`. Feriados nacionais/estaduais/municipais são cadastrados manualmente e não consomem SLA; pontos facultativos contam como úteis, exceto se cadastrados como feriado. O cálculo considera apenas minutos dentro do expediente e dos dias úteis; noites, fins de semana, almoço e feriados não consomem.
 
-### Mecanismo existente
+Só `sla:manage` consulta/altera. Toda alteração registra autor, data/hora, valores anteriores/novos e vigência. Vigência futura afeta solicitações em andamento sem apagar consumo; não reinicia ciclos nem altera metas. Histórico preservado. Fora do expediente, o consumo recomeça no próximo período útil; a idade continua desde a criação.
 
-O backend já calcula a prioridade a partir de dez critérios pontuados de 1 a 5, com pesos configuráveis. A pontuação é uma média ponderada normalizada para 10 a 50; a classificação utiliza as faixas cadastradas. A documentação de Produto registra como referência Baixa (10–20), Média (20,1–30), Alta (30,1–40) e Crítica (40,1–50). O SLA consome a prioridade calculada pelo mecanismo existente e não cria uma calculadora paralela.
+### 5.5. Override manual
 
-### Alteração manual
+Precedência: **override de meta do ciclo** > matriz da política > defaults. O override **não altera** a etapa/modo do status; ele apenas define a meta/prazo da etapa indicada.
 
-A alteração manual de prioridade é permitida com justificativa obrigatória. Aplica-se retroativamente ao ciclo de etapa em andamento, considerando todo o tempo já consumido.
+O Administrador informa a etapa a que se refere (triagem, mapeamento, desenvolvimento ou homologação), o prazo/data e a justificativa, no início da etapa ou durante o ciclo. Se a etapa ainda não começou, o override fica para o próximo ciclo. Não altera a matriz global. Mudança de prioridade **não** sobrescreve nem recalcula o override. Remover o override: se for da etapa do ciclo ativo, reaplica a matriz e recalcula a classificação; se for de etapa futura, apenas o remove; se a etapa já passou, descarta sem recalcular. O histórico mantém cálculo e eventual vencimento anteriores. Cada alteração registra valor anterior/novo, autor, data/hora e justificativa. A meta de distribuição é da política, não por solicitação.
 
-O registro da alteração inclui:
+---
 
-- prioridade anterior e nova;
-- justificativa;
-- usuário responsável;
-- data e horário;
-- prazo recalculado e situação resultante.
+## 6. Ciclo, pausa, espera e decisão
 
-O histórico do cálculo anterior permanece disponível. Se o tempo já consumido exceder o novo limite, a etapa passa a vencida; uma alteração não reinicia o relógio nem apaga um vencimento anterior. A regra vale para correção de classificação e mudança de contexto.
+### 6.1. Ciclo
 
-Exemplo: uma etapa está em prioridade Média, com limite de 24 horas, e consumiu 10 horas. A prioridade muda para Crítica, cujo limite é 8 horas. O ciclo passa a vencido em 2 horas; o consumo continua sendo 10 horas.
+No máximo **um ciclo ativo** por solicitação.
 
-## 7. Ciclo, retornos e encerramentos
+- Mesma etapa/contexto + `consume` continua o ciclo.
+- Outra etapa/contexto encerra o ciclo anterior e inicia o novo. O encerrado por transição é `cumprido` se consumo ≤ meta, `violado` se exceder e `não classificado` se não havia meta. Pausa aberta é encerrada antes da classificação.
+- `pause` pausa o ciclo.
+- `wait` encerra o ciclo como `não aplicável` e abre espera.
+- `close_cycle` encerra por decisão, sem espera.
+- `close_cycle_wait` encerra por decisão e abre espera.
+- `close_terminal` encerra ciclo e solicitação.
 
-| Evento | Comportamento do SLA |
-| --- | --- |
-| Solicitação criada | Inicia a primeira ação interna e a Triagem. O prazo de primeira ação é 4 h; a meta de Triagem será aplicada quando a prioridade for calculada, retroativamente. |
-| Score calculado | Atribui prioridade e aplica o limite de Triagem correspondente sobre o tempo já consumido. |
-| Mudança de etapa | Encerra o ciclo da etapa anterior e inicia o ciclo da etapa seguinte com a meta aplicável. |
-| Entrada em Desenvolvimento | Exige prazo máximo manual e justificativa antes de iniciar ou continuar a etapa. |
-| Aprovação em Homologação | Encerra o ciclo de Homologação. |
-| Devolução em Homologação | Encerra o ciclo atual como devolvido e inicia novo ciclo de Desenvolvimento; após correção, novo ciclo de Homologação. |
-| Entrada em Backlog | Não consome SLA; registra separadamente a duração em Backlog. |
-| Saída de Backlog | Inicia o SLA da etapa seguinte aplicável; o tempo anterior em Backlog não é descontado do novo prazo. |
-| Etapa não aplicável | Exclui-se da avaliação: não conta como cumprida nem violada. |
-| Retorno a uma etapa anterior | Inicia novo ciclo para essa etapa. Os ciclos anteriores permanecem no histórico. |
-| Cancelamento pelo solicitante | Encerra a solicitação sem classificá-la como cumprida ou violada. |
-| Cancelamento interno | Exige justificativa obrigatória e auditoria. O encerramento não deve apagar consumo ou vencimentos anteriores. |
-| Reabertura | Inicia novo ciclo de SLA usando a política vigente no momento da reabertura. Os ciclos anteriores permanecem disponíveis. |
-| Conclusão | Encerra o ciclo ativo e preserva consumo, meta, prioridade, pausas e resultado. |
+A visão central dos modos e campos está em §3.5/§3.6.
 
-## 8. Backlog
+### 6.2. Pausa
 
-Backlog é o conjunto de solicitações que:
+No seed, a única pausa é o status 4 `Pendente de informações` (solicitante). Outros motivos — terceiro/fornecedor, aprovação, etc. — usam um **status dedicado** com `slaMode=pause`, criado na configuração. **O status é o motivo; não há campo de motivo.** Qualquer status com `slaMode=pause` pausa o ciclo ativo da etapa corrente. Só é válida registrada no MAAT, com justificativa; suspende consumo, não a idade.
 
-1. já passou pela análise necessária;
-2. foi considerado elegível para execução; e
-3. aguarda capacidade, planejamento ou alocação.
+Registra status, justificativa, descrição da dependência, autor, início, fim/retomada e status de origem. Quando o motivo for terceiro/fornecedor, o fornecedor e o protocolo entram na descrição da dependência. Apenas uma pausa aberta por ciclo. Preserva consumo; não reinicia; período pausado não conta; retomada só quando a resposta/dependência for registrada no MAAT (inclusive resposta externa). Recomenda-se exibir “pausado — vencido”, pendente de validação de UX. Sem ciclo ativo, a pausa não cria ciclo: fica **registrada como status** e o SLA começa na próxima etapa.
 
-Uma solicitação recém-enviada não é automaticamente Backlog.
+### 6.3. Espera pura (`wait` — 11)
 
-- Solicitações em Backlog não consomem SLA.
-- O tempo em Backlog é registrado separadamente e aparece em relatórios e indicadores operacionais.
-- Ao sair do Backlog, inicia-se normalmente o SLA da etapa seguinte.
-- O tempo de permanência em Backlog deve ser considerado na data estimada de conclusão apresentada ao solicitante.
-- O tempo em Backlog não altera o consumo de etapas já concluídas.
-- A suspensão por Backlog não deverá ser confundida com as pausas por dependência do solicitante ou de terceiros.
+9 e 12 usam `close_cycle_wait`; 11 usa `wait` puro. 9/12 preservam conformidade; 11 registra espera.
 
-## 9. Pausas e retomadas
+- **Motivo implícito (não é campo):** 9 `prioritization`; 11 `portfolio`; 12 `backlog`. A ordem 11→12 é de exibição; não há progressão obrigatória.
+- **Entrada (11):** **se houver** pausa aberta, encerrá-la; **se houver** ciclo ativo, encerrá-lo como `não aplicável` (trabalho interrompido não é trabalho concluído); abrir `sla_wait` com o status; derivar `slaState=waiting`; não criar meta/alertas/conformidade.
+- **Durante:** sem consumo; idade e tempo por Status continuam; o cronômetro de espera avança; prioridade/forecast podem mudar; solicitante vê previsão, não o motivo interno.
+- **Saída:** `consume` encerra espera e inicia ciclo com meta integral; outro status de espera (`wait`/`close_cycle_wait`) encerra a espera atual e abre a nova — se houver ciclo ativo, `close_cycle_wait` o classifica; se não, apenas abre; `close_cycle` registra decisão; `close_terminal` encerra.
+- **Espera ≠ pausa:** pausa preserva o ciclo; espera encerra. Espera não pode ser pausada; uma transição para `pause` a partir de `wait`/`close_cycle_wait` é **bloqueada** — encerre a espera primeiro.
 
-Somente estes dois motivos podem pausar SLA:
+### 6.4. Decisão + espera (`close_cycle_wait` — 9/12)
 
-1. Aguardando informações ou retorno do solicitante.
-2. Aguardando retorno de terceiro ou fornecedor.
+Encerra o ciclo ativo como `cumprido`/`violado`/`não classificado`, abre espera imediatamente e deriva `slaState=waiting`. O status 9 é `prioritization` por definição; o 12 é `backlog`. `9 Elegível` é rótulo legado: o resultado de negócio fica no resultado da triagem/mapeamento; o status representa a espera de priorização. Um `close_cycle_wait` customizado usa o próprio status como motivo. Preserva a conformidade da triagem/mapeamento; o resultado do ciclo encerrado permanece no histórico. Se não houver ciclo ativo, apenas abre a espera (sem ciclo a classificar) e registra a entrada no histórico. A saída segue §6.3.
 
-A pausa só é válida quando registrada no MAAT, com justificativa. Ela suspende o consumo, não a idade da solicitação.
+### 6.5. Decisão sem espera (`close_cycle` — 10/13)
 
-### Autorização
+Encerra o ciclo como `cumprido`/`violado`/`não classificado`, não abre espera, `slaState=decision`. O resultado de negócio deve ser registrado no resultado da triagem/mapeamento. Não é terminal; pode reabrir/mover. Se permanecer, a latência é o tempo por Status e o sistema alerta “sem próximo passo” após o limite operacional; não é violação de SLA.
 
-Podem pausar:
+### 6.6. Terminal (16/17)
 
-- o responsável pela solicitação; ou
-- outro usuário que tenha a permissão específica para pausar SLA.
+Somente 16 e 17 são terminais. 16 encerra o ciclo como `cumprido`/`violado`; 17 encerra como `cancelado`, **sem classificar como cumprido/violado**. Cancelamento preserva consumo, metas, pausas, esperas, decisões, ciclos e vencimentos anteriores.
 
-O identificador final dessa permissão deve ser validado na matriz RBAC. A autorização do responsável pela solicitação deve ser preservada mesmo sem conceder permissão geral de gestão da política.
+### 6.7. Reabertura e etapas puladas
 
-### Dados obrigatórios da pausa
+Reabertura inicia novo ciclo com a política vigente; ciclos anteriores ficam associados à política de origem. Se reabrir em `consume`, o ciclo inicia imediatamente; em `pause`/`wait`/`close_cycle`/`close_cycle_wait`, não há ciclo até a próxima etapa.
 
-Cada pausa deve guardar:
+**Pulo de fluxo** = a etapa não se aplica ao caminho (ex.: triagem direto para mapeamento) → `não aplicável`, sem violação e fora do denominador. **Bypass administrativo** = o Administrador força o salto de uma etapa obrigatória que o fluxo exigiria → `pulada`, fora da conformidade e auditada.
 
-- motivo e justificativa;
-- descrição da informação ou dependência pendente;
-- usuário que iniciou a pausa;
-- data e hora de início;
-- data e hora de encerramento/retomada;
-- fornecedor e protocolo externo, quando aplicável.
+### 6.8. `slaState` (derivado, não persistido)
 
-### Retomada
+`active` (ciclo ativo), `paused` (pausa), `waiting` (espera), `decision` (decisão sem SLA), `terminal` (encerrada), `not_measured` (etapa existe com `slaEnabled=false`), `none` (status informativo). É sempre derivado de ciclo/pausa/espera/terminal; não é editado por endpoint.
 
-O SLA retoma quando a resposta ou dependência for registrada como recebida no MAAT. Se a resposta chegar por telefone, e-mail ou canal externo não integrado, o usuário responsável deve registrar esse recebimento para retomar o relógio. O intervalo pausado não é contabilizado e o consumo anterior é preservado.
+### 6.9. Métricas
 
-## 10. Alertas e notificações
+| Métrica | Fonte | É SLA? |
+|---|---|---|
+| Conformidade por etapa | `sla_cycle.outcome` | Sim |
+| Fila de distribuição por destino | `assignment` + `nextStageId` | Sim, se `slaEnabled` |
+| Espera por priorização | status 9 (`close_cycle_wait`) | Não |
+| Aguardando carteira/capacidade | status 11 (`wait`) | Não |
+| Espera por backlog | status 12 (`close_cycle_wait`) | Não |
+| Outras esperas/customizadas | demais status `wait`/`close_cycle_wait` | Não |
+| Latência de decisão | tempo por Status no estado de decisão | Não |
+| Lead time | idade da solicitação; decompor por tempo por Status | Não |
+| Retrabalho | devoluções de homologação/novos ciclos | Sim, por ciclo |
 
-Os alertas relacionados ao consumo do SLA são direcionados aos responsáveis internos pela solicitação, e não ao solicitante.
+---
 
-| Consumo do SLA | Comportamento |
-| --- | --- |
+## 7. Alertas, visibilidade e previsão
+
+### 7.1. Alertas
+
+Alertas de consumo vão aos responsáveis internos, não ao solicitante.
+
+| Consumo | Comportamento |
+|---|---|
 | 70% | Indicador visual de atenção. |
-| 90% | Uma notificação ao responsável por ciclo de SLA. |
-| 100% | Alerta de vencimento ao responsável e aos Administradores; indicador visual persistente enquanto vencido. |
+| 90% | Uma notificação ao responsável por ciclo. |
+| 100% | Alerta ao responsável e Administradores; indicador persistente. |
 
-O solicitante não recebe notificações sobre o percentual de consumo, aproximação do vencimento ou violação do SLA. Para ele, a informação disponibilizada é a estimativa de conclusão da solicitação, conforme as regras da seção 11.
+90% é emitido uma vez por ciclo; 100% **identifica o vencimento** e não duplica. Não há escalonamento automático; usuário autorizado pode escalonar manualmente (`sla:escalate`) e notificar Administradores. Evitar duplicidade por leitura/tela/recálculo. Em pausa, 70/90/100 são avaliados na retomada. Em espera/decisão não há 70/90/100; pode haver aging operacional **se configurado**, que não é violação. Recálculo retroativo que cruze limiar emite alerta imediatamente, uma vez. Sem responsável, alertas vão aos Administradores. Canal do MVP: notificação interna; e-mail/mensageria externa fora do escopo.
 
-Regras adicionais:
+### 7.2. Visibilidade
 
-- O alerta de 90% é emitido uma única vez por ciclo de SLA.
-- O alerta de 100% identifica a situação de vencimento.
-- Não há escalonamento automático baseado no tempo de atraso.
-- Um usuário autorizado pode escalonar manualmente; nesse caso, os Administradores são notificados.
-- O sistema deve evitar notificações duplicadas decorrentes de leituras, atualização de tela ou recálculo do mesmo ciclo.
-- Durante uma pausa, o consumo não avança. A forma de exibição conjunta de “pausado” e “já vencido” precisa de validação de Produto.
+| Perfil | Visibilidade |
+|---|---|
+| Administrador | SLA, espera e decisão de todas as solicitações. |
+| Gestor/Visualizador | Todas, quando tiver a permissão correspondente. |
+| Analista | Somente solicitações sob sua responsabilidade. |
+| Solicitante | Apenas a previsão de conclusão; sem percentual, meta, prioridade, espera ou situação interna. |
 
-Observação sobre recálculos retroativos:
-> Quando uma alteração de prioridade ou um recálculo retroativo fizer com que o consumo do SLA alcance ou ultrapasse 100%, o sistema deverá identificar imediatamente a violação e disparar o alerta correspondente, mesmo que o percentual tenha sido atingido antes do recálculo. O mecanismo deverá evitar notificações duplicadas para o mesmo ciclo.
+### 7.3. Previsão de conclusão
 
-## 11. Previsão de conclusão para o solicitante
+Data estimada, individual por solicitação. Usa calendário, metas, prioridade, pausas, esperas, decisões e prazo manual de desenvolvimento; considera etapas atuais/futuras aplicáveis; ignora etapas indisponíveis/puladas; atualiza quando o fluxo muda; não é garantia. Fórmula exata e casos sem prazo de desenvolvimento ou sem saída de espera permanecem em validação. Não exibir percentual, metas, prioridade, espera ou situação interna.
 
-O solicitante visualiza uma **data estimada de conclusão**, não os indicadores internos do SLA.
+---
 
-A estimativa de conclusão é individual por solicitação. Cada solicitação possui sua própria previsão de conclusão, calculada de acordo com seu andamento e as condições específicas do fluxo.
+## 8. Governança
 
-A política de SLA estabelece os critérios globais utilizados nesse cálculo, como calendário de dias úteis, prazos das etapas, regras de contabilização e condições de pausa.
+### 8.1. Versões
 
-O cálculo da estimativa deve considerar, conforme aplicável:
-- A etapa atual da solicitação e as etapas ainda pendentes;
-- O tempo de permanência nas etapas;
-- Os períodos de pausa, que não representam consumo de SLA;
-- O tempo de permanência em Backlog;
-- O prazo definido manualmente para a etapa de Desenvolvimento, quando aplicável.
+Uma política global. Criar/editar/ativar exige `sla:manage`. A solicitação usa a versão da criação; novas versões valem para solicitações criadas depois. Existentes não são recalculadas silenciosamente. Reabertura usa a versão vigente. Alteração de status/etapa vale para novas entradas; ciclos ativos preservam o snapshot. Alteração de meta/`slaEnabled` gera nova versão. Calendário aplica-se a partir da vigência, preservando consumo e sem reiniciar ciclos. O histórico preserva conteúdo, autor, data/hora de ativação e valores anteriores.
 
-A estimativa deve ser atualizada quando ocorrerem mudanças no fluxo que impactem a previsão de conclusão.
+### 8.2. Permissões
 
-**Importante:** a estimativa representa uma previsão de conclusão, não uma garantia de entrega. A fórmula exata de cálculo e o tratamento de situações sem prazo de Desenvolvimento definido ou sem previsão de saída do Backlog permanecem sujeitos à validação com o Produto.
+| Permissão | Uso |
+|---|---|
+| `sla:manage` | Política, calendário, metas e `slaEnabled`. |
+| `sla:pause` | Pausar/retomar via transição para status `pause`; não há endpoint separado. |
+| `sla:override` | Meta manual/forecast; não confundir com bypass de status (`OVERRIDE_STATUS_ADMIN`). |
+| `sla:set_stage_target` | Alvo de desenvolvimento dentro dos limites. |
+| `sla:escalate` | Escalonamento manual; notifica Administradores. |
+| `sla:view_all` | Indicadores de todas as solicitações. |
+| `sla:view_assigned` | Indicadores das solicitações sob responsabilidade. |
 
-Não exibir ao solicitante:
+Identificadores finais a confirmar no RBAC. Pausar/retomar é uma transição de status (`PATCH /status`); `sla:pause` é a guarda de negócio adicional, sem endpoint próprio. O responsável pode pausar os próprios ciclos independentemente de permissão geral de gestão.
 
-- percentual de consumo;
-- metas internas por etapa;
-- situação interna de atenção ou vencimento;
-- prioridade e informações internas protegidas.
+### 8.3. Auditoria
 
-Perfis internos continuam tendo acesso aos indicadores de SLA segundo suas permissões.
+Registrar no mínimo: versão da política; calendário/feriados/exceções; meta por etapa, `slaEnabled`, `nextStageId` e modo; início/fim de ciclo com consumo; pausas (statusId, statusName snapshot, slaMode, stageId, justificativa, dependência, autor, início/fim); esperas (statusId, statusName snapshot, slaMode, stageId, justificativa/dependência, duração); decisões e latência; score/prioridade; **alteração manual de prioridade com autor e justificativa**; **prazo de desenvolvimento, alterações, limites e responsáveis**; **override com valor anterior/novo e justificativa**; mudanças de etapa, devoluções e ciclos de homologação; entrada/saída de espera; cancelamento/conclusão/reabertura; alertas e escalonamentos; etapas puladas; “sem próximo passo”; configurações anteriores. Nomes de eventos: `contratos/audit/audit.md` (AU6); payload mínimo definido nesta seção.
 
-## 12. Política global, versões e alterações
+---
 
-| Item | Regra |
-| --- | --- |
-| Escopo | Uma única política global para as solicitações do sistema. |
-| Administração | Criar, editar e ativar versões exige permissão específica de gerenciamento. `sla:manage` é um identificador de referência, sujeito à confirmação no RBAC. |
-| Aplicação a novas solicitações | A versão vigente na criação é atribuída à solicitação. |
-| Alteração da política | Novas versões só passam a valer para solicitações criadas após sua ativação. |
-| Solicitações existentes | Continuam usando a versão vigente quando foram criadas. A alteração não recalcula silenciosamente seu histórico nem muda seus alvos. |
-| Reabertura | Usa a política vigente no momento da reabertura, em novo ciclo. |
-| Histórico de versões | Preservar conteúdo, alterações, responsável e data/hora de ativação de cada versão. |
+## 9. Defaults e implantação
 
-## 13. Visibilidade, permissões e auditoria
+- **Metas:** §5.1. **Calendário:** §5.4; **feriados vazios**, cadastro manual. **Etapas obrigatórias:** habilitadas por padrão (**imutável**). **Desenvolvimento:** default 40h, mínimo 4h, máximo 160h, obrigatório na entrada. **Alertas:** 70/90/100. **Override:** permitido com justificativa. **Etapas opcionais:** habilitadas. **`slaEnabled`:** habilitado para todas as etapas. **Estimativa:** habilitada; fórmula em validação.
+- `slaEnabled` pertence à versão da política, não ao catálogo de etapas. O catálogo expõe `isEnabled`; o status não tem `slaEnabled`.
+- A política entra em vigor na ativação. Solicitações anteriores são **grandfathered**: não são retroativamente vencidas. Em andamento, o SLA inicia no próximo evento de etapa ou na data de corte, conforme Produto. Não fazer backfill retroativo artificial; registrar data de corte e regra na ativação.
 
-### Visibilidade
+### 9.1. Impactos de implantação
 
-| Perfil | Visibilidade proposta |
-| --- | --- |
-| Administrador | Indicadores de SLA de todas as solicitações. |
-| Visualizador | Indicadores de todas as solicitações quando possuir a permissão correspondente. |
-| Analista | Indicadores somente das solicitações sob sua responsabilidade. |
-| Solicitante | Data estimada de conclusão; sem indicadores internos de SLA. |
+- **Contratos:** adicionar `stageId`, `nextStageId` e `slaMode`; manter `triageMode`/`mappingMode` como permissões.
+- **Motor:** ciclo, pausa, espera, decisão, alertas e cálculo em horas úteis; hooks idempotentes nas transições.
+- **Configuração:** telas de política, calendário e comportamento de etapa/status.
+- **Fila/acompanhamento:** expor `slaState`, separar prazo desejado de SLA e alimentar a previsão.
+- **Auditoria/permissões:** eventos de ciclo/espera/decisão e permissões `sla:*`.
+- **Migração:** remover `pauseReason`/`waitReason`; mapear valores antigos para os status canônicos 4/9/11/12; eventos antigos mantêm o snapshot do status; sem backfill artificial.
 
-### Registro de auditoria
+---
 
-O histórico deve permitir identificar quem fez cada ação, quando ocorreu e, quando aplicável, os valores anteriores e novos. Registrar, no mínimo:
+## 10. Critérios de aceite
 
-- início e encerramento de cada ciclo e tempo consumido;
-- início e fim de cada pausa, motivo, justificativa e referência da dependência;
-- score e prioridade atribuída;
-- alterações manuais de prioridade, com autor e justificativa;
-- prazo de Desenvolvimento, alterações e responsáveis;
-- mudanças de etapa, devoluções e ciclos sucessivos de Homologação;
-- entrada e saída de Backlog;
-- cancelamentos, conclusões e reaberturas;
-- alertas e notificações de SLA emitidos e escalonamentos manuais;
-- versões da política e suas ativações.
+- [ ] Documento canônico aprovado e referenciado como fonte única.
+- [ ] Core e grade dos 17 status definidos com `stageId`, `nextStageId` e `slaMode`.
+- [ ] Distribuição genérica com 4h padrão por contexto e término por atribuição/primeira ação.
+- [ ] Todas as etapas com metas parametrizáveis e `slaEnabled` por versão.
+- [ ] Desenvolvimento com default/mín/máx, responsável atual e override do Administrador.
+- [ ] 9/12 como `close_cycle_wait`; 11 como `wait`; 10/13 como `close_cycle`.
+- [ ] Pausas, esperas, decisões e encerramentos com resultados definidos e `slaState` derivado.
+- [ ] Alertas, visibilidade, previsão, versionamento, permissões e auditoria definidos.
+- [ ] Impactos e migração de solicitações existentes documentados.
 
-## 14. Exemplos de funcionamento
+---
 
-> Datas, horários e nomes abaixo são hipotéticos e ilustram as regras; não alteram a política.
+## 11. Pendências
 
-### 14.1 Triagem vencida antes da classificação
+1. Feriados: lista, origem e responsável pela manutenção.
+2. Fórmula da previsão de conclusão.
+3. Definição fechada de “primeira ação interna substantiva”.
+4. Default/mín/máx de desenvolvimento definitivos.
+5. Limite operacional de tempo em decisão para “sem próximo passo”.
+6. Aging de espera: dias úteis/calendário e limites.
+7. Gestor/Visualizador vê SLA, espera e decisão?
+8. Data de corte e regra para solicitações existentes.
+9. Exibição de “pausado — vencido” e “sem SLA ativo”.
+10. Canal de notificação além da plataforma.
 
-Uma solicitação começa Triagem sem prioridade e acumula 10 horas úteis. O score classifica a solicitação como Crítica. O limite correspondente é 8 horas; o ciclo é registrado como vencido em 2 horas. O relógio não reinicia e o histórico preserva início, score, prioridade e vencimento.
+---
 
-### 14.2 Mudança manual de prioridade
+## 12. Referências
 
-Uma etapa em prioridade Média tem limite de 24 horas e já consumiu 10. O responsável autorizado altera a prioridade para Crítica e informa a justificativa. O novo limite é 8 horas; o ciclo passa a vencido em 2 horas. A prioridade anterior, nova, usuário, data/hora e justificativa permanecem consultáveis.
+- `regras-sla.md` — histórico.
+- `diretrizes-itil-neo.md` — alinhamento conceitual; regras migradas.
+- `business-logic.md` — score, faixas, transição e auditoria.
+- `fluxos/triagem-e-priorizacao.md` e `fluxos/registro-de-mapeamento.md` — fluxos.
+- `product-response v4 — Mapeamento Motor de Status (tabela complementar).md` — motor de status.
+- `portal-config-statuses-amend.md` — contrato/seed técnico.
+- `Requisitos.md` e `users-and-profiles.md` — requisitos e perfis.
+- `contratos/audit/audit.md` — eventos de auditoria.
+- Documentos `docs/rules/*` e `docs/rbac.md` da proposta anterior pertencem ao repositório do backend; não referenciados aqui.
+- PR #53 — referência legada; não prevalece.
 
-### 14.3 Solicitação em Backlog
+---
 
-Uma solicitação elegível é colocada em Backlog enquanto aguarda capacidade. Ela permanece ali por cinco dias úteis. Esses cinco dias não consomem SLA, mas aparecem como duração de Backlog e entram na previsão de conclusão. Ao ser retirada do Backlog, começa o SLA da próxima etapa; o prazo dessa etapa não é reduzido pelos dias anteriores.
+## 13. Rastreabilidade resumida
 
-### 14.4 Espera por fornecedor
+| Requisito | Como usa | Resultado esperado |
+|---|---|---|
+| RF01/RF03 | Etapa, ciclo, estado, prazo desejado e última movimentação | Distingue prazo desejado vencido, SLA vencido, espera e decisão. |
+| RF04 | Triagem, score e prioridade | Triagem separada da distribuição. |
+| RF05 | Prioridade existente | Sem calculadora paralela. |
+| RF06/RF07 | Distribuição e mapeamento | Previsão separada da data da reunião. |
+| RF09 | Previsão de conclusão | Solicitante vê só a data estimada. |
+| RF10 | `sla:*` e escopos de leitura | Permissões respeitadas. |
+| RF12 | Eventos de ciclo, pausa, espera e decisão | Histórico rastreável. |
+| RF13/RF14 | Ciclos, metas, pausas, esperas, decisões e resultados | Dashboard/exportação consistentes com a fila. |
 
-Um Mapeamento de prioridade Alta tem meta de 40 horas úteis. Após consumir 10 horas, o responsável registra fornecedor, motivo, justificativa e protocolo externo, e inicia a pausa. O fornecedor responde após dois dias úteis; a resposta é registrada no MAAT e a contagem retoma com 30 horas restantes. Os dois dias ficam no histórico como pausa, não como consumo.
+Todos consomem as mesmas regras; fila, dashboard, notificações, estimativa e relatórios não podem divergir.
 
-### 14.5 Homologação devolvida para correção
-
-Uma solicitação de prioridade Alta entra em Homologação, cujo limite é 16 horas. A equipe devolve a solução formalmente antes da aprovação. O ciclo de Homologação é encerrado como devolvido, com o tempo consumido registrado; começa um novo ciclo de Desenvolvimento com prazo máximo definido manualmente e justificado. Após a correção, começa novo ciclo de Homologação com a meta de 16 horas. Cada ciclo permanece individual no histórico.
-
-### 14.6 Reabertura
-
-Uma solicitação encerrada é reaberta depois que uma nova versão da política foi ativada. Os ciclos anteriores permanecem associados à versão que os originou. O novo ciclo de SLA usa a versão ativa no momento da reabertura.
-
-### 14.7 Prazo de Desenvolvimento alterado
-
-Depois do Mapeamento, o responsável registra um prazo máximo de conclusão para Desenvolvimento e justifica a definição. Se precisar alterá-lo, registra nova justificativa. O prazo novo passa a orientar a etapa, mas o sistema mantém a data anterior, o autor, o momento, o consumo já realizado e qualquer vencimento registrado sob o prazo anterior.
-
-## 15. Relação com os requisitos funcionais
-
-Os identificadores e títulos abaixo seguem os requisitos informados nesta demanda.
-
-| Requisito | Como usa a política | Resultado esperado |
-| --- | --- | --- |
-| **RF01 — Mostrar solicitações paradas ou atrasadas** | Consome idade, última movimentação, prazo desejado, tempo em Backlog e situação do SLA. | Distingue solicitação sem movimentação, prazo desejado vencido e SLA vencido; apresenta ordem de entrada e itens de atenção. |
-| **RF03 — Indicadores do dashboard** | Consome os mesmos ciclos, metas, prioridade, pausas e resultados da fila. | Apresenta desempenho operacional e distribuição das demandas. |
-| **RF06 — Agendamento de reuniões de mapeamento** | Considera a data registrada e sua relação com a etapa de Mapeamento; o registro continua manual. | A agenda não cria um calendário integrado. A política não altera as regras de registro da reunião. |
-| **RF10 — Criar Política de SLA parametrizável** | Gerencia a política global, versões, calendário e regras de aplicação. | Usuários com permissão podem criar, editar e ativar versões; alterações passam a valer para novas solicitações. |
-| **RF13 — Mostrar o tempo gasto em cada Status** | Usa as transições e os intervalos de tempo por Status, separados dos ciclos de SLA. | Mostra tempo de entrada/saída e distingue espera; não substitui consumo de SLA. |
-| **RF14 — Pausar SLA quando aguardar terceiro ou fornecedor** | Usa motivo, justificativa, dependência, autor, início e retomada da pausa. | Exclui o tempo pausado do consumo, preserva o saldo e mantém auditoria. |
-| **RF15 — Relatório de SLA e gargalos** | Usa tempos consumidos, metas, prioridades, pausas, Backlog, ciclos e resultados. | Mostra tempo por etapa, atrasos e pontos de acúmulo; mantém Backlog separado do SLA. |
-| **RF20 — Notificações relacionadas a eventos e mudanças de situação** | Usa os limiares de 90% e 100%, alertas emitidos e escalonamentos manuais. | Notifica internamente na plataforma. |
-| **RF22 — Modelo de cargos e permissões parametrizáveis** | Controla gestão da política, leitura dos indicadores e autorização para pausar. | Respeita perfil e custódia; Administrador, Visualizador, Analista e Solicitante veem apenas o escopo definido nesta política. |
-| **RF29 — Rever fluxo de triagem e mapeamento conforme SLA** | Consome a análise, score, prioridade e entrada em Mapeamento. | O cálculo de prioridade ocorre antes do agendamento/liberação de Mapeamento; a meta de Triagem é aplicada retroativamente após o score. |
-
-Todos esses módulos devem consumir os mesmos dados e regras de cálculo. A fila, o dashboard, as notificações e os relatórios não podem divergir na interpretação de prazo, pausa, prioridade ou vencimento.
-
-## 16. Comportamentos definidos e pendências
-
-
-### Definido por esta política
-
-- Calendário oficial, feriados cadastrados manualmente e pontos facultativos tratados como dias úteis por padrão.
-- Metas da primeira ação, Triagem, Mapeamento e Homologação, com aplicação retroativa da prioridade quando o score é calculado.
-- Alteração manual de prioridade com justificativa obrigatória e recálculo retroativo do ciclo em andamento.
-- Prazo de Desenvolvimento definido manualmente, com justificativa e histórico.
-- Backlog sem consumo de SLA, mas com tempo separado e incluído na previsão de conclusão.
-- Dois motivos de pausa, condições de registro/retomada e dados obrigatórios.
-- Alertas em 70%, 90% e 100%, canais, audiência e ausência de escalonamento automático.
-- Política global, versionamento, aplicação a novas solicitações e uso da versão vigente em reaberturas.
-- Cancelamento, etapas não aplicáveis, retornos e ciclos de Homologação.
-
-## 17. Orientações para os squads
-
-1. Trate os parâmetros desta política como regras de negócio definidas para orientar a especificação e a implementação; não presuma que já existam no backend.
-2. Não misture tempo por Status, idade, prazo desejado, tempo em Backlog e consumo de SLA.
-3. Reutilize a prioridade calculada pelo mecanismo existente; não crie classificação paralela.
-4. Aplique retroativamente a prioridade ao ciclo de Triagem e a mudanças de prioridade no ciclo em andamento.
-5. Registre pausas somente pelos motivos e com os dados definidos; resposta externa só retoma o SLA depois de registrada no MAAT.
-6. Preserve versões, prazos, justificativas, ciclos e vencimentos anteriores.
-7. Use a mesma interpretação em filas, dashboards, notificações, estimativas e relatórios.
-
-## 18. Referências consultadas
-
-**Produto**
-
-- [`regras-sla.md`](./regras-sla.md) — propostas anteriores de matriz, horas úteis, pausa e alertas.
-- [`diretrizes-itil-neo.md`](./diretrizes-itil-neo.md) — fluxo de atendimento, prioridade, matriz e feriados nacionais.
-- [`business-logic.md`](./business-logic.md) — cálculo do score, faixas, transição e auditoria.
-- [`fluxos/triagem-e-priorizacao.md`](./fluxos/triagem-e-priorizacao.md) — sequência de análise, score e elegibilidade.
-- [`fluxos/registro-de-mapeamento.md`](./fluxos/registro-de-mapeamento.md) — agenda e registro manual do Mapeamento.
-- Planejamento local de sprints: `docs/sprints/README.md` (arquivo vazio nesta cópia).
-
-**Backend**
-
-- `docs/rules/requests-lifecycle.md` — ciclo de solicitação e transições.
-- `docs/rules/status-time.md` — cálculo atual de tempo por Status.
-- `docs/rules/triage.md` e `docs/rules/reports.md` — triagem, prioridade e métricas existentes.
-- `docs/rules/pending-items.md` — fluxo atual de pendências.
-- `docs/rules/audit-trail.md` — auditoria.
-- `docs/rules/notifications.md` — eventos e notificações atuais.
-- `docs/rbac.md` — perfis, permissões e custódia.
-
-**Referência legada**
-
-- [PR #53 — Política de SLA Parametrizável](https://github.com/NEO-Kaizen/tirador-pedidos-NEO/pull/53/changes), consultado apenas como referência. As regras deste documento seguem as decisões desta atualização, não parâmetros conflitantes do legado.
+**Fora do seed:** pausa de terceiro/fornecedor via status dedicado configurável. **Fora do MVP:** etapas customizadas (Fase 2, ADR/issue própria; sempre opcionais, não terminais, não usadas por core). **Não muda:** prioridade 10 critérios/10–50, tempo por Status, 17 status de fábrica (customizáveis até 50), `triageMode`/`mappingMode`, terminais 16/17, ausência de escalonamento automático.
