@@ -1,4 +1,4 @@
-    # Ciclo de Vida e Fluxos Funcionais — Tirador de Pedidos do NEO
+# Ciclo de Vida e Fluxos Funcionais — Tirador de Pedidos do NEO
 
 Este documento apresenta a visão macro dos fluxos funcionais e do ciclo de vida das solicitações enviadas ao **Tirador de Pedidos do NEO** (Núcleo de Eficiência Operacional). Ele estabelece a organização dos processos que gerenciam a entrada de demandas, sua triagem, priorização, agendamento de reuniões e encerramento.
 
